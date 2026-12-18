@@ -5,7 +5,9 @@
 
 import { artDefs, cardArtSvg, rarityOf } from './art.js';
 import { LANES, SUITS, makeCard } from './deck.js';
-import { BOONS, KEEPERS, RULES, hasBoon, keeperOf, lanePower } from './state.js';
+import { BOONS, KEEPERS, RULES, keeperOf, lanePower } from './state.js';
+import { counterHint, forecastLane, forecastMatch, intentEstimate, laneNet } from './preview.js';
+export { intentEstimate, laneNet };
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -38,7 +40,7 @@ export function keeperPortrait(enraged = false) {
     <path d="M60 14 C44 14 37 29 38 44 L34 112 L86 112 L82 44 C83 29 76 14 60 14Z" fill="#2b4066"/>
     <ellipse cx="60" cy="46" rx="17" ry="20" fill="#f2c49b"/>
     <path d="M43 42 a17 16 0 0 1 34 0 l0-6 a17 13 0 0 0-34 0Z" fill="#3d2c1e"/>
-    <circle cx="53.5" cy="47" r="2.1" fill="#1c1410"/><circle cx="66.5" cy="47" r="2.1" fill="#1c1410"/>
+    <circle class="pupil" cx="53.5" cy="47" r="2.1" fill="#1c1410"/><circle class="pupil" cx="66.5" cy="47" r="2.1" fill="#1c1410"/>
     <path d="M50 41 q3.5-2 7 0 M63 41 q3.5-2 7 0" stroke="#3d2c1e" stroke-width="2" fill="none" stroke-linecap="round"/>
     <path d="${enraged ? 'M53 60 q7-4 14 0' : 'M54 59 q6 3 12 0'}" stroke="#8a5a3b" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     <path d="M38 78 q22 10 44 0 l3 34 L35 112Z" fill="#16263f"/>
@@ -75,6 +77,7 @@ export function cardEl(card, opts = {}) {
   el.dataset.uid = card.uid;
   el.title = `${card.name} — cost ${card.cost}, power ${card.power}. ${card.text}`;
   const home = opts.homeBonus ? '<span class="home-tag" title="Home tide: +1 in its own lane">+1</span>' : '';
+  const keyHint = opts.keyHint ? `<span class="key-hint">${opts.keyHint}</span>` : '';
   const lock = card.locked ? '<span class="lock-tag" title="Locked by the Keeper: +1 cost">🔒</span>' : '';
   el.innerHTML = `
     <div class="card-cost${card.locked ? ' locked' : ''}" title="Energy cost">${card.cost}${lock}</div>
@@ -82,7 +85,7 @@ export function cardEl(card, opts = {}) {
     <div class="card-name">${card.name}</div>
     ${cardArt(card)}
     <div class="card-suit">${suitIcon(card.suit, 15)}<span>${SUITS[card.suit].name} ${card.kind === 'spell' ? 'Spell' : 'Crew'}</span></div>
-    <div class="card-text">${card.text}</div>`;
+    <div class="card-text">${card.text}</div>${keyHint}`;
   return el;
 }
 
@@ -93,10 +96,14 @@ function cardBackEl() {
   return el;
 }
 
-function lifeBar(life, max = RULES.life) {
+function lifeBar(life, max = RULES.life, forecastDamage = 0) {
   const pct = Math.max(0, Math.min(100, (life / max) * 100));
   const danger = life <= 6 ? ' danger' : '';
-  return `<div class="life-bar${danger}"><div class="life-fill" style="width:${pct}%"></div>
+  const seg = Math.min(pct, (forecastDamage / max) * 100);
+  const segHtml = seg > 0
+    ? `<div class="life-forecast" style="left:${pct - seg}%;width:${seg}%"></div>
+       <span class="life-forecast-num">−${forecastDamage}</span>` : '';
+  return `<div class="life-bar${danger}"><div class="life-fill" style="width:${pct}%"></div>${segHtml}
     <span class="life-num">♥ ${life} / ${max}</span></div>`;
 }
 
@@ -120,25 +127,6 @@ function energyOrbs(energy, maxEnergy) {
 
 // The tug capsule on each lane's centre line: both totals and the damage
 // currently headed someone's way. This is the table's key readout.
-export function intentEstimate(state, laneIndex) {
-  // Incoming power the telegraph promises, so the badge reads the
-  // decision you actually face, not just the cards already down.
-  if (state.phase !== 'play') return 0;
-  let est = 0;
-  for (const intent of [state.intent, state.intent2]) {
-    if (intent && !intent.used && intent.lane === laneIndex) est += intent.heavy ? 7 : 4;
-  }
-  return est;
-}
-
-export function laneNet(state, laneIndex) {
-  const p = lanePower(state, laneIndex, 'player').total;
-  const a = lanePower(state, laneIndex, 'ai').total + intentEstimate(state, laneIndex);
-  const cap = RULES.damageCap + (hasBoon(state, p > a ? 'player' : 'ai', 'brand') ? 2 : 0);
-  const burn = LANES[laneIndex].suit === 'ember' ? 3 : 0;
-  return Math.sign(p - a) * Math.min(cap + burn, Math.abs(p - a));
-}
-
 function tugCapsule(state, laneIndex) {
   const p = lanePower(state, laneIndex, 'player');
   const a = lanePower(state, laneIndex, 'ai');
@@ -160,11 +148,13 @@ export function renderTable(state, ui) {
     holder.innerHTML = artDefs();
     document.body.appendChild(holder);
   }
+  const focusCard = state.player.hand.find((c) => c.uid === (ui.hoverUid ?? ui.selectedUid));
+  const forecast = state.phase === 'play' ? forecastMatch(state, focusCard) : null;
   // --- Keeper bar ---
-  $('#keeper-life').innerHTML = lifeBar(state.ai.life, keeperOf(state).life);
+  $('#keeper-life').innerHTML = lifeBar(state.ai.life, keeperOf(state).life, forecast?.damageToKeeper || 0);
   document.querySelector('.keeper-name').innerHTML =
     `${keeperOf(state).name} <span class="keeper-title">${keeperOf(state).title}</span> <span id="keeper-pips">${roundPips(state.wins, 'ai')}</span>`;
-  $('#keeper-deck').innerHTML = `Deck ${state.ai.deck.length}` + boonChips(state, 'ai');
+  $('#keeper-deck').innerHTML = `Deck ${state.ai.deck.length} · Discard ${state.ai.discard.length}` + boonChips(state, 'ai');
   const enraged = state.ai.life <= 12;
   document.querySelector('.keeper-sub').innerHTML = enraged
     ? '<b class="enrage">🔥 LANTERN FLARING</b>' : '';
@@ -185,10 +175,10 @@ export function renderTable(state, ui) {
   state.ai.hand.forEach(() => backs.appendChild(cardBackEl()));
 
   const intent = state.intent;
-  // No global intent bar: the ghost card in the lane says it all.
   const intentEl = $('#intent');
-  intentEl.className = 'intent';
-  intentEl.innerHTML = '';
+  const hint = counterHint(state);
+  intentEl.className = 'intent' + (hint ? ' show' : '') + (intent?.heavy ? ' heavy' : '');
+  intentEl.textContent = hint;
 
   // The lighthouse beam itself, thrown onto the promised lane.
   const beam = document.querySelector('#intent-beam');
@@ -273,20 +263,16 @@ export function renderTable(state, ui) {
         : '<div class="empty-slot">·</div>';
     }
     if (state.lanes[i].player.length === 0) playerCards.innerHTML = '<div class="empty-slot">·</div>';
-    // Decision preview: with a card selected, each lane states the clash
-    // outcome that play would produce right now (real lanePower maths).
-    const sel = state.player.hand.find((c) => c.uid === ui.selectedUid);
-    if (sel && state.phase === 'play' && sel.kind === 'crew' && sel.suit === laneDef.suit) {
-      state.lanes[i].player.push(sel);
-      const np = lanePower(state, i, 'player').total;
-      const na = lanePower(state, i, 'ai').total;
-      state.lanes[i].player.pop();
-      const combo = state.lanes[i].player.some((c) => c.suit === sel.suit);
-      const effA = na + intentEstimate(state, i);
-      const net = Math.sign(np - effA) * Math.min(RULES.damageCap, Math.abs(np - effA));
+    // Deterministic preview on every lane: hover/select shows the exact
+    // net, combo and KILL/BREAK outcome before committing the card.
+    const sel = focusCard;
+    if (sel && state.phase === 'play') {
+      const f = forecastLane(state, i, LANES[i].suit === sel.suit ? sel : null);
       const tag = document.createElement('div');
-      tag.className = 'preview-tag' + (combo ? ' combo' : '') + (net < 0 ? ' danger' : '');
-      tag.textContent = net > 0 ? `▲+${net}` : net < 0 ? `▼${net}` : '═0';
+      tag.className = 'preview-tag' + (f.combo ? ' combo' : '') + (f.net < 0 ? ' danger' : '') + (f.kill ? ' kill' : '');
+      tag.textContent = (f.net > 0 ? `▲+${f.net}` : f.net < 0 ? `▼${f.net}` : '═0')
+        + (f.kill ? ' ☠ KILL' : f.lethal ? ' ☠ LETHAL' : f.breaksIntent ? ' 🛡 BREAK' : '')
+        + (f.combo ? ` ⚡+${f.comboBonus}` : '');
       lane.appendChild(tag);
     }
     lane.addEventListener('click', () => ui.onLane(i));
@@ -294,7 +280,7 @@ export function renderTable(state, ui) {
   });
 
   // --- Player bar ---
-  $('#player-life').innerHTML = lifeBar(state.player.life);
+  $('#player-life').innerHTML = lifeBar(state.player.life, RULES.life, forecast?.damageToPlayer || 0);
   $('#player-pips').innerHTML = roundPips(state.wins, 'player');
   $('#player-energy').innerHTML = energyOrbs(state.player.energy, state.player.maxEnergy);
   $('#player-deck').textContent = `Deck ${state.player.deck.length} · Discard ${state.player.discard.length}`;
@@ -305,11 +291,14 @@ export function renderTable(state, ui) {
   const n = state.player.hand.length;
   state.player.hand.forEach((card, idx) => {
     const playable = state.phase === 'play' && card.cost <= state.player.energy;
-    const el = cardEl(card, { playable, selected: ui.selectedUid === card.uid });
+    const el = cardEl(card, { playable, selected: ui.selectedUid === card.uid, keyHint: idx + 1 });
+    if (ui.openingUid === card.uid) el.classList.add('opening-glow');
     const tilt = (idx - (n - 1) / 2) * 3.2;
     el.style.transform = `rotate(${tilt}deg) translateY(${Math.abs(idx - (n - 1) / 2) * 3}px)`;
     el.style.zIndex = idx + 1;
     el.addEventListener('click', (ev) => { ev.stopPropagation(); ui.onCard(card.uid); });
+    el.addEventListener('mouseenter', () => ui.onHover?.(card.uid));
+    el.addEventListener('mouseleave', () => ui.onHover?.(null));
     hand.appendChild(el);
   });
 
@@ -317,26 +306,27 @@ export function renderTable(state, ui) {
   endBtn.disabled = state.phase !== 'play';
   const netAll = [0, 1, 2].reduce((sum, i) => sum + laneNet(state, i), 0);
   endBtn.textContent = state.phase === 'play'
-    ? `CLASH! ${netAll > 0 ? '▲+' + netAll : netAll < 0 ? '▼' + netAll : '═0'}`
+    ? `CLASH! ${netAll > 0 ? '▲+' + netAll : netAll < 0 ? '▼' + netAll : '═0'} ␣`
     : (state.phase === 'ai' ? 'Keeper…' : '⚔⚔⚔');
 
   const arc = document.querySelector('#aim-arc');
   if (arc) {
-    const selCard = state.player.hand.find((c) => c.uid === ui.selectedUid);
+    const selCard = focusCard;
     if (selCard && state.phase === 'play') {
       const laneCx = [228, 640, 1052][LANES.findIndex((l) => l.suit === selCard.suit)];
       arc.innerHTML = `<svg width="1280" height="720" viewBox="0 0 1280 720">
         <path d="M 640 612 Q ${(640 + laneCx) / 2} 380 ${laneCx} 452" fill="none"
           stroke="#ffe9a8" stroke-width="4" stroke-dasharray="10 9" stroke-linecap="round" opacity=".9"/>
         <circle cx="${laneCx}" cy="452" r="13" fill="none" stroke="#ffe9a8" stroke-width="4"/>
-        <circle cx="${laneCx}" cy="452" r="4.5" fill="#ffe9a8"/></svg>`;
+        <circle cx="${laneCx}" cy="452" r="4.5" fill="#ffe9a8"/>
+        ${forecast?.anyCombo ? `<g><rect x="${laneCx - 62}" y="398" width="124" height="30" rx="15" fill="#ffb84d"/><text x="${laneCx}" y="419" text-anchor="middle" font-size="17" font-weight="900" fill="#3a2403">⚡ COMBO</text></g>` : ''}</svg>`;
       arc.className = 'show';
     } else { arc.className = ''; arc.innerHTML = ''; }
   }
   $('#banner').textContent = ui.banner || '';
   $('#banner').className = ui.banner ? 'show' : '';
   const logEl = $('#log');
-  logEl.innerHTML = state.log.slice(-4).map((l) => `<div>${l}</div>`).join('');
+  logEl.innerHTML = '<b>DUEL LOG</b>' + state.log.slice(-4).map((l) => `<div>${l}</div>`).join('');
 }
 
 export function renderOverlay(state, ui) {

@@ -116,11 +116,29 @@ export function startRound(state) {
   state.bonusEnergy = { player: 0, ai: 0 };
   state.phase = 'play';
   state.player.energy += 1; // challenger's initiative on turn 1
+  if (state.round === 1) rigOpeningHand(state);
   // Catch-up: whoever lost the previous round starts with +1 energy,
   // so a best-of-3 rarely snowballs off one bad opening hand.
   if (state.lastRoundWinner === 'player') state.ai.energy += 1;
   if (state.lastRoundWinner === 'ai') state.player.energy += 1;
   log(state, `Round ${state.round} — the tide rises.`);
+}
+
+// First-turn teaching hand: guarantee an affordable same-suit crew pair
+// (Kelp Sprite + Shellback Guard, 3 energy) so turn 1 always offers the
+// combo decision. Cards are swapped with the deck, never created.
+function rigOpeningHand(state) {
+  const d = state.player;
+  for (const id of ['kelp', 'shell']) {
+    if (d.hand.some((c) => c.id === id)) continue;
+    const at = d.deck.findIndex((c) => c.id === id);
+    if (at === -1) continue;
+    const [card] = d.deck.splice(at, 1);
+    const swapAt = d.hand.findIndex((c) => c.suit !== 'tide' || c.kind !== 'crew');
+    if (swapAt === -1) { d.hand.push(card); } else { d.deck.push(d.hand[swapAt]); d.hand[swapAt] = card; }
+  }
+  const rank = (c) => (c.id === 'kelp' ? 0 : c.id === 'shell' ? 1 : c.suit === 'tide' && c.kind === 'crew' ? 2 : 3);
+  d.hand.sort((a, b) => rank(a) - rank(b));
 }
 
 export function drawCards(state, side, n) {
@@ -369,6 +387,11 @@ export function shotTableau(state) {
   state.intent = { lane: 1, suit: 'storm', used: false, heavy: true };
   state.intent2 = { lane: 2, suit: 'ember', used: false, heavy: false, wake: true };
   state.phase = 'play';
-  log(state, 'Keeper intent: Storm lane, Storm suit, HEAVY — answer it or bleed.');
+  state.log = [
+    'Round 2 — the tide rises.',
+    'You play Harbour Siren → Tide.',
+    'Keeper plays Ember Phoenix → Ember.',
+    'Tide: 12 vs 4 — 8 damage to the Keeper.',
+  ];
   return state;
 }

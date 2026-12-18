@@ -31,6 +31,8 @@ let state = newMatch(seed, meta.unlocked);
 const ui = {
   screen: 'title', // title | tutorial | table | round | win | loss
   selectedUid: null,
+  hoverUid: null,
+  openingUid: null,
   banner: '',
   justPlayedUid: null,
   clashingLane: null,
@@ -39,7 +41,7 @@ const ui = {
   unlocked: meta.unlocked,
   tutorialStep: 0,
   metaLine: meta.wins ? `★ ${meta.wins} duels won · ` : '',
-  onCard, onLane, onStart, onNextRound, onBoon, boonOffers: [],
+  onCard, onLane, onHover, onStart, onNextRound, onBoon, boonOffers: [],
   onDaily, onTutorial, onTutorialNext, onTutorialSkip, onKeeper, onNextKeeper, onMap,
 };
 
@@ -81,6 +83,15 @@ function startDuel(matchSeed) {
   ui.selectedUid = null;
   startRound(state);
   declareIntent(state);
+  // Preset opening: the rigged combo pair is pre-selected with its aim
+  // arc lit — first decision teaches combo + intent in one glance.
+  const pair = state.player.hand.filter((c) => c.suit === 'tide' && c.kind === 'crew');
+  if (pair.length >= 2) {
+    ui.openingUid = pair[0].uid;
+    ui.selectedUid = pair[0].uid;
+    ui.banner = 'COMBO PAIR — play both Tide crew in the Tide lane (Q)';
+    setTimeout(() => { ui.banner = ''; ui.openingUid = null; draw(); }, 4200);
+  }
   sfx.turn();
   draw();
 }
@@ -124,6 +135,11 @@ function onNextRound() {
   draw();
 }
 
+function onHover(uid) {
+  if (ui.hoverUid === uid) return;
+  ui.hoverUid = uid;
+  if (ui.screen === 'table') draw();
+}
 function onCard(uid) {
   if (state.phase !== 'play' || ui.screen !== 'table') return;
   const card = state.player.hand.find((c) => c.uid === uid);
@@ -186,7 +202,8 @@ async function endTurn() {
   for (const r of results) {
     ui.clashingLane = r.lane;
     draw(); // cards lunge (CSS), ghost flips away
-    await wait(150); // hitstop
+    sfx.ladder(r.lane, r.damage); // rising pitch, left → right
+    await wait(140); // ladder step + hitstop
     if (r.damageTo) {
       floatDamage(r.lane, r.damageTo, r.damage);
       if (r.effect) floatEffect(r.lane, r.effect);
@@ -200,10 +217,15 @@ async function endTurn() {
         sfx.heavy();
       }
       if (r.damageTo === 'player') sfx.hurt();
+      if (r.damageTo === 'ai') {
+        const portrait = document.querySelector('#keeper-portrait');
+        portrait.classList.remove('keeper-hit'); void portrait.offsetWidth;
+        portrait.classList.add('keeper-hit');
+      }
     } else if (r.player.combo > 0 || r.ai.combo > 0) {
       burst(r.lane, LANES[r.lane].suit, false);
     }
-    await wait(300);
+    await wait(140);
   }
   ui.clashingLane = null;
   draw();
@@ -282,6 +304,15 @@ function bindControls() {
       return;
     }
     if (ui.screen !== 'table') return;
+    if (key === 'escape') { ui.selectedUid = null; draw(); return; }
+    if (key === 'arrowleft' || key === 'arrowright') {
+      ev.preventDefault();
+      const hand = state.player.hand;
+      if (!hand.length) return;
+      const cur = hand.findIndex((c) => c.uid === ui.selectedUid);
+      const next = hand[(cur + (key === 'arrowright' ? 1 : -1) + hand.length) % hand.length];
+      ui.selectedUid = next.uid; ui.hoverUid = next.uid; sfx.select(); draw(); return;
+    }
     if (key === ' ' || key === 'enter') { ev.preventDefault(); endTurn(); return; }
     const laneKeys = { q: 0, w: 1, e: 2 };
     if (key in laneKeys) { onLane(laneKeys[key]); return; }

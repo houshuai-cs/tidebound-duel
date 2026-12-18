@@ -79,6 +79,12 @@ export const sfx = {
     tone(base, { type: 'triangle', dur: 0.22, gain: 0.11, slide: base * 1.5 });
     tone(base * 2, { type: 'sine', dur: 0.18, gain: 0.06, delay: 0.07 });
   },
+  ladder(step, damage = 0) {
+    // Balatro-style rising pitch as lanes settle left → right.
+    const base = [392, 523, 659][step] || 523;
+    tone(base, { type: 'triangle', dur: 0.2, gain: 0.1 + Math.min(0.06, damage * 0.01), slide: base * 1.335 });
+    tone(base * 2, { type: 'sine', dur: 0.16, gain: 0.05, delay: 0.05 });
+  },
   heavy() { tone(147, { type: 'sawtooth', dur: 0.35, gain: 0.07, slide: 98 }); noise({ dur: 0.3, gain: 0.06, freq: 300 }); },
   hurt() { tone(220, { type: 'sawtooth', dur: 0.25, gain: 0.06, slide: 110 }); },
   heal() { tone(523, { dur: 0.25, gain: 0.07, slide: 784 }); },
