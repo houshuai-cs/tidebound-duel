@@ -150,7 +150,7 @@ body {
 .card-cost {
   position: absolute; top: -10px; left: -10px; width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center; font-size: 23px; font-weight: 900; color: #fff;
-  background: radial-gradient(circle at 34% 30%, #7fd8ff, #1283b8 65%, #0b5f86);
+  background: radial-gradient(circle at 34% 30%, #ffe9a8, #c9962e 62%, #8a6d2f);
   border: 2.5px solid #eaf7ff; box-shadow: 0 4px 10px rgba(0,0,0,.5); z-index: 2;
 }
 .card.in-lane .card-cost { width: 32px; height: 32px; font-size: 18px; }
@@ -330,3 +330,9 @@ body {
   background: rgba(4,12,26,.85); border: 1.5px solid rgba(255,255,255,.4); }
 .spell-token.player { border-color: #7fd8ff; } .spell-token.ai { border-color: #ffb3ab; }
 .lane-key { margin-left: 8px; }
+
+#intent-beam { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+  transition: opacity .4s ease; }
+#intent-beam.show { opacity: 1; animation: beam 1.6s ease-in-out infinite alternate; }
+.lane.targetable .player-cards { outline: 2.5px dashed rgba(255,233,168,.75); outline-offset: -6px;
+  border-radius: 12px; }

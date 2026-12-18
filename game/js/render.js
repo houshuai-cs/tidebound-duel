@@ -111,10 +111,12 @@ function energyOrbs(energy, maxEnergy) {
 function tugCapsule(state, laneIndex) {
   const p = lanePower(state, laneIndex, 'player');
   const a = lanePower(state, laneIndex, 'ai');
-  let verdict = 'held';
+  // One format on every lane: Keeper total, damage arrow, your total.
+  // ▲ = damage headed up to the Keeper, ▼ = damage headed down to you.
+  let verdict = 'HELD';
   let cls = 'even';
-  if (p.total > a.total) { verdict = `→ ${Math.min(RULES.damageCap, p.total - a.total)} dmg${p.total - a.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'ahead'; }
-  if (a.total > p.total) { verdict = `${Math.min(RULES.damageCap, a.total - p.total)} dmg${a.total - p.total > RULES.damageCap ? ' MAX' : ''} ←`; cls = 'behind'; }
+  if (p.total > a.total) { verdict = `▲ ${Math.min(RULES.damageCap, p.total - a.total)} DMG${p.total - a.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'ahead'; }
+  if (a.total > p.total) { verdict = `▼ ${Math.min(RULES.damageCap, a.total - p.total)} DMG${a.total - p.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'behind'; }
   const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">COMBO +${side.combo}</span>` : '');
   return `<div class="tug ${cls}">
       <span class="tug-side ai-side">${a.total}${comboMark(a)}</span>
@@ -137,11 +139,32 @@ export function renderTable(state, ui) {
   if (intent && state.phase === 'play') {
     intentEl.className = `intent show suit-${intent.suit}${intent.heavy ? ' heavy' : ''}`;
     intentEl.innerHTML = `${suitIcon(intent.suit, 26)}
-      <span>Keeper intent: <b>${LANES[intent.lane].name}</b> · ${SUITS[intent.suit].name}
+      <span>Keeper intent: <b>${LANES[intent.lane].name.toUpperCase()}</b>
       ${intent.heavy ? '· <b>HEAVY</b>' : '· light'}</span>`;
   } else {
     intentEl.className = 'intent';
     intentEl.innerHTML = '';
+  }
+
+  // The lighthouse beam itself, thrown onto the promised lane.
+  const beam = document.querySelector('#intent-beam');
+  if (beam) {
+    if (intent && state.phase === 'play') {
+      const centers = [228, 640, 1052];
+      const cx = centers[intent.lane];
+      const color = SUITS[intent.suit].color;
+      beam.innerHTML = `<svg width="1280" height="720" viewBox="0 0 1280 720">
+        <defs><linearGradient id="beamgrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${color}" stop-opacity=".34"/>
+          <stop offset="1" stop-color="${color}" stop-opacity=".05"/>
+        </linearGradient></defs>
+        <polygon points="66,44 ${cx - 155},512 ${cx + 155},512" fill="url(#beamgrad)"/>
+      </svg>`;
+      beam.className = 'show';
+    } else {
+      beam.className = '';
+      beam.innerHTML = '';
+    }
   }
 
   // --- Lanes ---

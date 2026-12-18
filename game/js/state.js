@@ -270,12 +270,14 @@ export function shotTableau(state) {
   state.ai.energy = 5;
 
   const put = (side, lane, id) => state.lanes[lane][side].push(makeCard(id));
-  put('ai', 0, 'shell'); put('ai', 0, 'gull');
+  // A plausible mid-turn board: the Keeper's Anchored survivors from last
+  // wave (Shellback, Phoenix), your fresh plays this turn, and her HEAVY
+  // intent pointed at the empty Storm lane she is about to push.
+  put('ai', 0, 'shell');
   put('player', 0, 'siren'); put('player', 0, 'kelp'); // tide pair → combo
-  put('ai', 1, 'witch');
   put('player', 1, 'kite');
-  put('ai', 2, 'hound');
-  put('player', 2, 'phoenix');
+  put('ai', 2, 'phoenix');
+  put('player', 2, 'hound');
   state.lanes[0].mod.player = 0;
 
   state.player.hand = ['hound', 'wave', 'imp', 'roc', 'current'].map(makeCard);
