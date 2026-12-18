@@ -14,7 +14,7 @@ whether to answer it, bait it, or bleed and win elsewhere.
   Tide (blue circle), Storm (violet triangle), Ember (orange diamond).
 - Play crew and spells into lanes with energy (3 growing to 6). A card in its
   home lane gains +1 power; a same-suit pair combos for +2, or +3 at home.
-- The Keeper answers, honouring her telegraphed intent for +1. Then every
+- The Keeper answers, bound to open with her telegraphed intent. Then every
   lane clashes: the stronger side deals the excess power (capped at 5) to the
   loser's life, and the wave sweeps the lane clean except Anchored cards.
 - 24 life each, best of three rounds, draw 2 a turn. Mouse or keyboard

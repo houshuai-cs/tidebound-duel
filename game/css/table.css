@@ -322,3 +322,11 @@ body {
     rgba(255,201,77,.5) 330deg 340deg, transparent 340deg 360deg);
   animation: spin 16s linear infinite;
 }
+
+.lane-side:has(> .card:nth-child(3)) .card { margin-left: -20px; }
+.lane-side:has(> .card:nth-child(3)) .card:first-child { margin-left: 0; }
+.spell-tokens { margin-left: auto; display: inline-flex; gap: 4px; }
+.spell-token { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(4,12,26,.85); border: 1.5px solid rgba(255,255,255,.4); }
+.spell-token.player { border-color: #7fd8ff; } .spell-token.ai { border-color: #ffb3ab; }
+.lane-key { margin-left: 8px; }

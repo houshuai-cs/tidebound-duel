@@ -87,8 +87,15 @@ export function planTurn(state) {
   const plays = [];
   for (let step = 0; step < 6; step++) {
     let best = null;
+    // The telegraph is a contract: her first play must be a card of the
+    // promised suit into the promised lane, if she holds one she can pay
+    // for. Breaking her word would read as a bug, not as cunning.
+    const mustHonour = step === 0 && sim.intent && sim.ai.hand.some(
+      (c) => c.suit === sim.intent.suit && !canPlay(sim, 'ai', c, sim.intent.lane));
     for (const card of sim.ai.hand) {
+      if (mustHonour && card.suit !== sim.intent.suit) continue;
       for (let lane = 0; lane < LANES.length; lane++) {
+        if (mustHonour && lane !== sim.intent.lane) continue;
         if (canPlay(sim, 'ai', card, lane)) continue;
         const value = playValue(sim, card, lane) + state.rng() * 0.9; // she is good, not perfect
         if (!best || value > best.value) best = { card, lane, value };

@@ -113,8 +113,8 @@ function tugCapsule(state, laneIndex) {
   const a = lanePower(state, laneIndex, 'ai');
   let verdict = 'held';
   let cls = 'even';
-  if (p.total > a.total) { verdict = `→ ${Math.min(RULES.damageCap, p.total - a.total)} dmg`; cls = 'ahead'; }
-  if (a.total > p.total) { verdict = `${Math.min(RULES.damageCap, a.total - p.total)} dmg ←`; cls = 'behind'; }
+  if (p.total > a.total) { verdict = `→ ${Math.min(RULES.damageCap, p.total - a.total)} dmg${p.total - a.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'ahead'; }
+  if (a.total > p.total) { verdict = `${Math.min(RULES.damageCap, a.total - p.total)} dmg${a.total - p.total > RULES.damageCap ? ' MAX' : ''} ←`; cls = 'behind'; }
   const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">COMBO +${side.combo}</span>` : '');
   return `<div class="tug ${cls}">
       <span class="tug-side ai-side">${a.total}${comboMark(a)}</span>
@@ -159,6 +159,8 @@ export function renderTable(state, ui) {
       <header class="lane-head">${suitIcon(laneDef.suit, 24)}
         <div><div class="lane-name">${laneDef.name}</div>
         <div class="lane-motto">${laneDef.motto}</div></div>
+        <span class="spell-tokens">${(state.lanes[i].spells || []).map((t) =>
+          `<span class="spell-token ${t.side}" title="${t.name}">${suitIcon(t.suit, 14)}</span>`).join('')}</span>
         <span class="lane-key">${'QWE'[i]}</span>
       </header>
       <div class="lane-side ai-cards"></div>
@@ -234,7 +236,7 @@ export function renderOverlay(state, ui) {
         She shows her intent — answer it, or bleed.</p>
         <div class="how">
           <div>${suitIcon('tide', 20)}<span><b>Play cards</b> into lanes. Same-suit pairs combo +2 (+3 at home).</span></div>
-          <div>${suitIcon('storm', 20)}<span><b>Read the intent</b> beam: her promised lane and suit hit harder.</span></div>
+          <div>${suitIcon('storm', 20)}<span><b>Read the intent</b> beam: she must open there — plan around it.</span></div>
           <div>${suitIcon('ember', 20)}<span><b>Clash:</b> each lane's excess power wounds the loser. Win 2 rounds.</span></div>
         </div>
         <button id="start-btn" class="big-btn">⚓ Start the Duel</button>

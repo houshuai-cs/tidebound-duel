@@ -18,7 +18,6 @@ export const RULES = {
   laneSlots: 3,
   comboBonus: 2,
   homeBonus: 1,
-  intentBonus: 1,
   damageCap: 5,
   roundsToWin: 2,
 };
@@ -45,7 +44,7 @@ export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
     player: duelist(rng),
     ai: duelist(rng),
     // lanes[i] = { player: [cards], ai: [cards], mod: {player: n, ai: n} }
-    lanes: LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 } })),
+    lanes: LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 }, spells: [] })),
     intent: null, // { lane, suit } telegraphed by the Keeper
     log: [],
     lastClash: null,
@@ -66,7 +65,7 @@ export function startRound(state) {
     d.energy = d.maxEnergy;
     drawCards(state, side, side === 'player' ? RULES.handStart : RULES.handStart - 1); // Keeper starts a card down: she moves second, with full information
   }
-  state.lanes = LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 } }));
+  state.lanes = LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 }, spells: [] }));
   state.turn = 1;
   state.lastClash = null;
   state.phase = 'play';
@@ -144,16 +143,21 @@ export function playCard(state, side, cardUid, laneIndex) {
     state.lanes[laneIndex][side].push(card);
   } else {
     d.discard.push(card);
+    // A spent spell leaves a suit token on the lane until the sweep, so
+    // the table (and a screenshot) shows where the energy went.
+    state.lanes[laneIndex].spells.push({ side, suit: card.suit, name: card.name });
   }
   applyEffect(state, side, foe, card, laneIndex, events);
 
-  // The Keeper's telegraphed intent: her first matching card is stronger,
-  // which is exactly why she shows it — so you can answer it.
+  // The Keeper's telegraph is a contract, not a buff: she must open with
+  // the promised suit in the promised lane (ai.js enforces it), and in
+  // exchange you get to plan your whole turn around knowing it. A power
+  // bonus on top made her win ~55% of simulated rounds; without it the
+  // challenger who reads the beam is rewarded instead.
   if (side === 'ai' && state.intent && !state.intent.used
       && laneIndex === state.intent.lane && card.suit === state.intent.suit) {
     state.intent.used = true;
-    state.lanes[laneIndex].mod.ai += RULES.intentBonus;
-    events.push({ type: 'intentBonus', lane: laneIndex });
+    events.push({ type: 'intentHonoured', lane: laneIndex });
   }
   if (side === 'player') state.stats.played++;
   log(state, `${side === 'player' ? 'You play' : 'Keeper plays'} ${card.name} → ${LANES[laneIndex].name}.`);
@@ -213,12 +217,16 @@ export function sweepLanes(state) {
     for (const side of ['player', 'ai']) {
       const staying = [];
       for (const card of lane[side]) {
-        if (card.effect === 'anchor') staying.push(card);
-        else state[side].discard.push(card);
+        // Anchor survives one sweep only; after that the tide takes it.
+        if (card.effect === 'anchor' && !card.anchorSpent) {
+          card.anchorSpent = true;
+          staying.push(card);
+        } else state[side].discard.push(card);
       }
       lane[side] = staying;
     }
     lane.mod = { player: 0, ai: 0 };
+    lane.spells = [];
   }
 }
 
@@ -272,8 +280,8 @@ export function shotTableau(state) {
 
   state.player.hand = ['hound', 'wave', 'imp', 'roc', 'current'].map(makeCard);
   state.ai.hand = ['gull', 'smith', 'thunder', 'kelp'].map(makeCard);
-  state.intent = { lane: 1, suit: 'storm', used: false };
+  state.intent = { lane: 1, suit: 'storm', used: false, heavy: true };
   state.phase = 'play';
-  log(state, 'Keeper intent: Storm lane, Storm suit — answer it or bleed.');
+  log(state, 'Keeper intent: Storm lane, Storm suit, HEAVY — answer it or bleed.');
   return state;
 }
