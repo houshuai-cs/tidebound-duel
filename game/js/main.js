@@ -17,15 +17,30 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed')) || undefined;
 
-let state = newMatch(seed);
+// Meta progression persists locally: keepers unlocked, duels won, tutorial seen.
+const meta = (() => {
+  try { return JSON.parse(localStorage.getItem('tidebound-meta') || '{}'); } catch { return {}; }
+})();
+meta.unlocked = meta.unlocked || 0;
+meta.wins = meta.wins || 0;
+function saveMeta() {
+  try { localStorage.setItem('tidebound-meta', JSON.stringify(meta)); } catch { /* private mode */ }
+}
+
+let state = newMatch(seed, meta.unlocked);
 const ui = {
-  screen: 'title', // title | table | round | win | loss
+  screen: 'title', // title | tutorial | table | round | win | loss
   selectedUid: null,
   banner: '',
   justPlayedUid: null,
   clashingLane: null,
   roundText: '',
+  keeperIdx: meta.unlocked,
+  unlocked: meta.unlocked,
+  tutorialStep: 0,
+  metaLine: meta.wins ? `★ ${meta.wins} duels won · ` : '',
   onCard, onLane, onStart, onNextRound, onBoon, boonOffers: [],
+  onDaily, onTutorial, onTutorialNext, onTutorialSkip, onKeeper, onNextKeeper, onMap,
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -57,7 +72,11 @@ function fitStage() {
 addEventListener('resize', fitStage);
 
 function onStart() {
-  state = newMatch(seed);
+  if (!meta.tutorialSeen && !shot) { ui.screen = 'tutorial'; ui.tutorialStep = 0; draw(); return; }
+  startDuel(seed);
+}
+function startDuel(matchSeed) {
+  state = newMatch(matchSeed, ui.keeperIdx);
   ui.screen = 'table';
   ui.selectedUid = null;
   startRound(state);
@@ -65,6 +84,30 @@ function onStart() {
   sfx.turn();
   draw();
 }
+function onDaily() {
+  const d = new Date();
+  const dailySeed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  meta.tutorialSeen = true; saveMeta();
+  startDuel(dailySeed);
+}
+function onTutorial() { ui.screen = 'tutorial'; ui.tutorialStep = 0; draw(); }
+function onTutorialNext() {
+  if (ui.tutorialStep < 2) { ui.tutorialStep++; draw(); return; }
+  meta.tutorialSeen = true; saveMeta();
+  startDuel(seed);
+}
+function onTutorialSkip() {
+  meta.tutorialSeen = true; saveMeta();
+  ui.screen = 'title'; draw();
+}
+function onKeeper(idx) {
+  if (idx <= meta.unlocked) { ui.keeperIdx = idx; draw(); }
+}
+function onNextKeeper() {
+  ui.keeperIdx = Math.min(2, (state.keeperIdx || 0) + 1);
+  startDuel(seed);
+}
+function onMap() { ui.screen = 'title'; ui.unlocked = meta.unlocked; draw(); }
 
 function onBoon(id) {
   grantBoon(state, 'player', id);
@@ -175,6 +218,13 @@ async function endTurn() {
     if (state.wins.player >= RULES.roundsToWin || state.wins.ai >= RULES.roundsToWin) {
       state.phase = 'matchEnd';
       const won = state.wins.player > state.wins.ai;
+      if (won && !shot) {
+        meta.wins++;
+        meta.unlocked = Math.max(meta.unlocked, Math.min(2, (state.keeperIdx || 0) + 1));
+        ui.unlocked = meta.unlocked;
+        ui.metaLine = `★ ${meta.wins} duels won · `;
+        saveMeta();
+      }
       ui.screen = won ? 'win' : 'loss';
       if (won) sfx.win(); else sfx.lose();
       draw();

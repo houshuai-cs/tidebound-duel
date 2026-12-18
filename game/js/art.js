@@ -157,6 +157,15 @@ const SCENES = {
     <circle cx="44" cy="40" r="3" fill="#ffd970"/><circle cx="56" cy="40" r="3" fill="#ffd970"/>
     <path d="M36 22 L30 8 M64 22 L70 8" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
     <circle cx="28" cy="6" r="3.4" fill="${c}"/><circle cx="72" cy="6" r="3.4" fill="${c}"/>`,
+  medic: (c, d) => `<circle cx="50" cy="34" r="20" fill="${PAPER}"/><path d="M44 20 h12 v10 h10 v12 H56 v10 H44 V42 H34 V30 h10 Z" fill="#e5484d"/><path d="M18 74 q16-10 32 0 t32 0" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
+  reef: (c, d) => `<path d="M14 78 L30 34 L44 58 L56 26 L72 52 L86 78 Z" fill="${d}"/><circle cx="56" cy="40" r="4" fill="#ffd970"/><path d="M8 78 q14-8 28 0 t28 0 t28 0" stroke="${c}" stroke-width="5" fill="none"/>`,
+  undertow: (c, d) => `<path d="M50 8 a34 30 0 1 1-24 52" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M50 24 a18 15 0 1 1-12 26" stroke="${PAPER}" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="50" cy="42" r="6" fill="${d}"/>`,
+  falcon: (c, d) => `<path d="M50 30 C34 8 14 6 4 16 C18 20 26 30 30 42 L50 54 L70 42 C74 30 82 20 96 16 C86 6 66 8 50 30Z" fill="${d}"/><ellipse cx="50" cy="54" rx="10" ry="15" fill="${c}"/><circle cx="50" cy="38" r="8" fill="${PAPER}"/><path d="M57 38 l13 4 -12 5Z" fill="#ffb84d"/>`,
+  oracle: (c, d) => `<circle cx="50" cy="38" r="24" fill="${d}"/><circle cx="50" cy="38" r="15" fill="${c}"/><circle cx="50" cy="38" r="6" fill="${PAPER}"/><path d="M20 78 h60 M32 66 h36" stroke="#ffd970" stroke-width="5" stroke-linecap="round"/>`,
+  tempest: (c, d) => `<ellipse cx="50" cy="24" rx="34" ry="15" fill="${d}"/><path d="M56 30 L32 64 h16 L40 80 L72 44 H54Z" fill="#ffd970"/><path d="M14 58 l-5 12 M88 54 l5 12" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`,
+  pyre: (c, d) => `<path d="M50 6 c10 16 22 22 22 40 a22 20 0 1 1-44 0 c0-18 12-24 22-40Z" fill="${c}"/><path d="M50 34 c6 8 10 11 10 18 a10 9 0 1 1-20 0 c0-7 4-10 10-18Z" fill="#ffd970"/><path d="M24 80 h52" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`,
+  magma: (c, d) => `<path d="M8 80 L36 30 L50 48 L64 22 L92 80Z" fill="${INK}"/><path d="M50 48 C44 60 56 64 50 80" stroke="#ff7a59" stroke-width="7" fill="none"/><circle cx="64" cy="14" r="5" fill="${c}"/>`,
+  ashlord: (c, d) => `<path d="M30 80 L38 40 L24 24 L42 18 L50 32 L58 18 L76 24 L62 40 L70 80Z" fill="${INK}"/><circle cx="43" cy="46" r="3.4" fill="#ffd970"/><circle cx="57" cy="46" r="3.4" fill="#ffd970"/><path d="M38 66 h24" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`,
 };
 
 export function rarityOf(card) {

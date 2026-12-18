@@ -6,7 +6,7 @@
 // a little she will spend a spell to flip it. Beatable, never random mush.
 
 import { LANES } from './deck.js';
-import { canPlay, lanePower, playCard } from './state.js';
+import { canPlay, keeperOf, lanePower, playCard } from './state.js';
 
 function affordable(state) {
   return state.ai.hand.filter((c) => c.cost <= state.ai.energy);
@@ -34,7 +34,7 @@ export function declareIntent(state) {
     .filter((c) => c.suit === best.suit)
     .reduce((sum, c) => sum + c.power, 0);
   // Lantern flaring: at half life her telegraphs turn HEAVY sooner.
-  const heavy = commit >= 5 || (state.ai.life <= 12 && commit >= 3);
+  const heavy = commit >= keeperOf(state).aggr || (state.ai.life <= 12 && commit >= 3);
   state.intent = { lane: best.lane, suit: best.suit, used: false, heavy };
   // Lantern flaring: at half life she telegraphs a second strike —
   // the WAKE (est. 3-4) in another lane. Two fires, one bucket.
@@ -76,6 +76,13 @@ function playValue(state, card, lane) {
     case 'draw1': swing += 0.8; break;
     case 'draw2': swing += 1.4; break;
     case 'energy2': swing += 1.2; break;
+    case 'heal3': swing += state.ai.life <= 10 ? 3.2 : 0.9; break;
+    case 'echo': swing += 1.5; break;
+    case 'boost2': swing += 2; break;
+    case 'zap3': swing += 3; break;
+    case 'surge': swing += 3; break;
+    case 'zap1': swing += 1; break;
+    case 'boost1': swing += 1; break;
     default: break;
   }
   const after = before + swing;
@@ -103,6 +110,7 @@ export function planTurn(state) {
     ai: state.ai, player: state.player, lanes: state.lanes,
     intent: state.intent, intent2: state.intent2, bonusEnergy: state.bonusEnergy,
     turn: state.turn, log: [], stats: state.stats, boons: state.boons,
+    keeperIdx: state.keeperIdx || 0,
   });
   sim.rng = state.rng;
   const plays = [];

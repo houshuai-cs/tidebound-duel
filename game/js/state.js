@@ -34,6 +34,15 @@ export const BOONS = [
   { id: 'anchor', icon: '⚓', name: 'Deep Anchor', text: 'Your Anchored crew survives every sweep.' },
 ];
 
+// Campaign: three keepers guard the light in turn. Each is tougher and
+// more aggressive; beating one unlocks the next (meta progression).
+export const KEEPERS = [
+  { name: 'Keeper Maren', title: 'The Lantern Keeper', life: 24, aggr: 5, taunt: 'Answer that, or bleed.' },
+  { name: 'Captain Brine', title: 'The Drowned Corsair', life: 28, aggr: 4, taunt: 'The reef takes its toll.' },
+  { name: 'Herald Vex', title: 'Voice of the Maelstrom', life: 32, aggr: 3, taunt: 'Two fires now, challenger.' },
+];
+export function keeperOf(state) { return KEEPERS[state.keeperIdx || 0]; }
+
 export function hasBoon(state, side, id) {
   return (state.boons?.[side] || []).includes(id);
 }
@@ -63,10 +72,12 @@ function duelist(rng) {
   };
 }
 
-export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
+export function newMatch(seed = Math.floor(Math.random() * 1e9), keeperIdx = 0) {
   const rng = seededRng(seed);
   const state = {
     rng,
+    keeperIdx,
+    seed,
     phase: 'title', // title | play | ai | clash | roundEnd | matchEnd
     turn: 1,
     round: 1,
@@ -90,7 +101,7 @@ export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
 export function startRound(state) {
   for (const side of ['player', 'ai']) {
     const d = state[side];
-    d.life = RULES.life + (hasBoon(state, side, 'heart') ? 4 : 0);
+    d.life = (side === 'ai' ? keeperOf(state).life : RULES.life) + (hasBoon(state, side, 'heart') ? 4 : 0);
     d.deck = buildDeck(state.rng);
     d.hand = [];
     d.discard = [];
@@ -211,9 +222,17 @@ function applyEffect(state, side, foe, card, laneIndex, events) {
   const d = state[side];
   switch (card.effect) {
     case 'heal2':
-      d.life = Math.min(RULES.life, d.life + 2);
-      events.push({ type: 'heal', side, amount: 2 });
+    case 'heal3': {
+      const amt = card.effect === 'heal3' ? 3 : 2;
+      const cap = side === 'ai' ? keeperOf(state).life : RULES.life;
+      d.life = Math.min(cap, d.life + amt);
+      events.push({ type: 'heal', side, amount: amt });
       break;
+    }
+    case 'echo': drawCards(state, side, 1); d.energy += 1; break;
+    case 'boost2': lane.mod[side] += 2; break;
+    case 'zap3': lane.mod[foe] -= 3; break;
+    case 'surge': lane.mod[side] += 2; lane.mod[foe] -= 1; break;
     case 'draw1': drawCards(state, side, 1); break;
     case 'draw2': drawCards(state, side, 2); break;
     case 'energy2': d.energy += 2; break;

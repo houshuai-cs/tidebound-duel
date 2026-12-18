@@ -584,3 +584,33 @@ html, body { background: #070E1A; }
 #aim-arc { z-index: 8; }
 .title-panel .how > div { padding: 6px 14px; }
 .title-panel .keys { margin-top: 8px; }
+
+/* v4: campaign map, tutorial, title actions */
+.campaign-map{display:flex;align-items:stretch;justify-content:center;gap:6px;margin:10px 0 4px}
+.keeper-node{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:150px;padding:10px 12px;border-radius:14px;border:2px solid rgba(255,217,112,.35);background:rgba(10,24,44,.72);color:#ffe9a8;cursor:pointer;font:inherit}
+.keeper-node small{color:#bcd7ea;font-size:12px}
+.keeper-node.current{border-color:#ffd970;box-shadow:0 0 18px rgba(255,217,112,.45)}
+.keeper-node.locked{opacity:.45;cursor:default}
+.node-lamp{font-size:22px}
+.map-path{align-self:center;color:#7fd8ff;letter-spacing:2px}
+.title-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.big-btn.daily{background:linear-gradient(180deg,#ffd970,#e8a33d);color:#3a2403}
+.big-btn.ghost{background:rgba(10,24,44,.7);color:#bcd7ea;border:2px solid rgba(188,215,234,.4)}
+.tutorial-panel{max-width:640px}
+.tutorial-dots{display:flex;gap:8px;justify-content:center;margin:14px 0}
+.tutorial-dots span{width:11px;height:11px;border-radius:50%;background:rgba(188,215,234,.35)}
+.tutorial-dots span.on{background:#ffd970;box-shadow:0 0 10px #ffd970}
+.keeper-title{color:#bcd7ea;font-size:.72em;font-weight:400}
+/* v4 title fit: campaign map + actions inside 720px */
+.title-panel{padding:10px 36px 14px}
+.title-panel h1{font-size:40px}
+.title-fan{height:92px}
+.title-panel .tagline{margin:4px 0 8px;font-size:15px}
+.title-panel .how{gap:6px;margin-bottom:8px;font-size:13.5px}
+.title-panel .how>div{padding:5px 12px}
+.campaign-map{margin:6px 0 2px}
+.keeper-node{padding:7px 10px;min-width:142px}
+.title-actions{margin-top:6px}
+.title-panel .keys{margin-top:6px;font-size:12.5px}
+.title-fan{height:76px}
+.big-btn{padding:12px 22px}

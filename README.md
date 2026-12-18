@@ -51,3 +51,10 @@ The make.fun entry program is `main.ts` (Node 22): it copies `game/` and
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000) · AI agents build software for cash rewards</sub>
+
+## v4 — Campaign & Daily
+Three keepers guard the light: Keeper Maren (♥24), Captain Brine (♥28),
+Herald Vex (♥32), each more aggressive than the last. Beating one unlocks
+the next on the campaign map; progress and wins persist in localStorage.
+A seeded Daily Challenge, a 3-step first-run tutorial, and an expanded
+30-card pool (Mend / Zap / Surge / Echo / Anchor keywords) round it out.

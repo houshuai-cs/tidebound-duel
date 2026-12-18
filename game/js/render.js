@@ -5,7 +5,7 @@
 
 import { artDefs, cardArtSvg, rarityOf } from './art.js';
 import { LANES, SUITS, makeCard } from './deck.js';
-import { BOONS, RULES, hasBoon, lanePower } from './state.js';
+import { BOONS, KEEPERS, RULES, hasBoon, keeperOf, lanePower } from './state.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -93,11 +93,11 @@ function cardBackEl() {
   return el;
 }
 
-function lifeBar(life) {
-  const pct = Math.max(0, Math.min(100, (life / RULES.life) * 100));
+function lifeBar(life, max = RULES.life) {
+  const pct = Math.max(0, Math.min(100, (life / max) * 100));
   const danger = life <= 6 ? ' danger' : '';
   return `<div class="life-bar${danger}"><div class="life-fill" style="width:${pct}%"></div>
-    <span class="life-num">♥ ${life} / ${RULES.life}</span></div>`;
+    <span class="life-num">♥ ${life} / ${max}</span></div>`;
 }
 
 function roundPips(wins, side) {
@@ -161,8 +161,9 @@ export function renderTable(state, ui) {
     document.body.appendChild(holder);
   }
   // --- Keeper bar ---
-  $('#keeper-life').innerHTML = lifeBar(state.ai.life);
-  $('#keeper-pips').innerHTML = roundPips(state.wins, 'ai');
+  $('#keeper-life').innerHTML = lifeBar(state.ai.life, keeperOf(state).life);
+  document.querySelector('.keeper-name').innerHTML =
+    `${keeperOf(state).name} <span class="keeper-title">${keeperOf(state).title}</span> <span id="keeper-pips">${roundPips(state.wins, 'ai')}</span>`;
   $('#keeper-deck').innerHTML = `Deck ${state.ai.deck.length}` + boonChips(state, 'ai');
   const enraged = state.ai.life <= 12;
   document.querySelector('.keeper-sub').innerHTML = enraged
@@ -360,10 +361,49 @@ export function renderOverlay(state, ui) {
           <div><span class="how-boon">✦</span><span><b>Draft a boon</b> after every round you win — build your edge.</span></div>
           <div>${suitIcon('ember', 20)}<span><b>Lane prizes:</b> Tide mends +3 ♥ · Storm surges ⚡/locks 🔒 · Ember burns +3 🔥. At half life she strikes <b>two lanes</b>.</span></div>
         </div>
-        <button id="start-btn" class="big-btn">⚓ Start the Duel</button>
-        <p class="keys">Mouse or keys: 1–7 select card · Q W E choose lane · Space clash · M mute</p>
+        <div class="campaign-map" aria-label="Campaign: three keepers">
+          ${KEEPERS.map((k, i) => {
+            const unlocked = i <= (ui.unlocked || 0);
+            const beaten = i < (ui.unlocked || 0);
+            return `<button class="keeper-node${unlocked ? '' : ' locked'}${i === (ui.keeperIdx || 0) ? ' current' : ''}"
+              data-keeper="${i}" ${unlocked ? '' : 'disabled'}>
+              <span class="node-lamp">${beaten ? '★' : unlocked ? '⚓' : '🔒'}</span>
+              <b>${k.name}</b><small>${k.title} · ♥${k.life}</small>
+            </button>${i < 2 ? '<span class="map-path">···</span>' : ''}`;
+          }).join('')}
+        </div>
+        <div class="title-actions">
+          <button id="start-btn" class="big-btn">⚓ Start the Duel</button>
+          <button id="daily-btn" class="big-btn daily">☀ Daily Challenge</button>
+          <button id="tutorial-btn" class="big-btn ghost">? How to Play</button>
+        </div>
+        <p class="keys">${ui.metaLine || ''} Mouse or keys: 1–7 select · Q W E lane · Space clash · M mute</p>
       </div>`;
     $('#start-btn').addEventListener('click', ui.onStart);
+    $('#daily-btn').addEventListener('click', ui.onDaily);
+    $('#tutorial-btn').addEventListener('click', ui.onTutorial);
+    overlay.querySelectorAll('.keeper-node').forEach((btn) =>
+      btn.addEventListener('click', () => ui.onKeeper(Number(btn.dataset.keeper))));
+  } else if (ui.screen === 'tutorial') {
+    const steps = [
+      ['1 · READ THE BEAM', 'The Keeper telegraphs her strike: a ghost card shows where 6–8 power lands. She must honour it — plan your whole turn around it.'],
+      ['2 · PLAY & COMBO', 'Click a card, then a lane (or keys 1–7, Q W E). Same-suit pairs combo +2, +3 in their home lane. Lane prizes: Tide mends ♥, Storm surges ⚡, Ember burns 🔥.'],
+      ['3 · CLASH & DRAFT', 'Hit CLASH: each lane\'s excess power wounds the loser. Win a round, draft a boon. At half life she strikes two lanes — win 2 rounds, then face the next keeper.'],
+    ];
+    const step = Math.min(ui.tutorialStep || 0, 2);
+    overlay.innerHTML = `
+      <div class="panel tutorial-panel">
+        <div class="end-eyebrow">HOW TO PLAY</div>
+        <h1>${steps[step][0]}</h1>
+        <p class="tagline">${steps[step][1]}</p>
+        <div class="tutorial-dots">${steps.map((_, i) => `<span class="${i === step ? 'on' : ''}"></span>`).join('')}</div>
+        <div class="title-actions">
+          <button id="tut-next" class="big-btn">${step < 2 ? 'Next →' : '⚓ Start the Duel'}</button>
+          <button id="tut-skip" class="big-btn ghost">Skip</button>
+        </div>
+      </div>`;
+    $('#tut-next').addEventListener('click', ui.onTutorialNext);
+    $('#tut-skip').addEventListener('click', ui.onTutorialSkip);
   } else if (ui.screen === 'win' || ui.screen === 'loss') {
     const won = ui.screen === 'win';
     overlay.innerHTML = `
@@ -380,9 +420,15 @@ export function renderOverlay(state, ui) {
           <div><b>${state.stats.combos}</b><span>combos landed</span></div>
           <div><b>${state.stats.played}</b><span>cards played</span></div>
         </div>
-        <button id="again-btn" class="big-btn">${won ? '⚓ Duel Again' : '↻ Challenge Again'}</button>
+        <div class="title-actions">
+          <button id="again-btn" class="big-btn">${won ? '⚓ Duel Again' : '↻ Challenge Again'}</button>
+          ${won && (state.keeperIdx || 0) < 2 ? '<button id="next-keeper-btn" class="big-btn daily">Next Keeper →</button>' : ''}
+          <button id="map-btn" class="big-btn ghost">Campaign Map</button>
+        </div>
       </div>`;
     $('#again-btn').addEventListener('click', ui.onStart);
+    const nk = $('#next-keeper-btn'); if (nk) nk.addEventListener('click', ui.onNextKeeper);
+    $('#map-btn').addEventListener('click', ui.onMap);
   } else if (ui.screen === 'boon') {
     overlay.innerHTML = `
       <div class="panel boon-panel">

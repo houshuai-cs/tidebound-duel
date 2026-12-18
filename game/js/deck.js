@@ -50,14 +50,27 @@ export const CARDS = [
   { id: 'beacon',   suit: 'ember', kind: 'spell', name: 'Beacon Blaze',    cost: 3, power: 0, text: 'This lane: your side +4 power.', effect: 'boost4' },
   { id: 'phoenix',  suit: 'ember', kind: 'crew',  name: 'Ember Phoenix',   cost: 4, power: 6,  text: 'Anchor: survives the sweep.', effect: 'anchor' },
   { id: 'forge',    suit: 'ember', kind: 'crew',  name: 'Forge Colossus',  cost: 6, power: 10, text: 'The lighthouse envies its glow.', effect: null },
+  // ---- v4 expansion: keywords Mend / Zap / Surge / Anchor / Echo ----
+  { id: 'medic',    suit: 'tide',  kind: 'crew',  name: 'Brine Medic',     cost: 2, power: 2,  text: 'Mend: heal 3 life.', effect: 'heal3' },
+  { id: 'reef',     suit: 'tide',  kind: 'crew',  name: 'Reef Warden',     cost: 4, power: 5,  text: 'Anchor. On play: your side +2 here.', effect: 'boost2' },
+  { id: 'undertow', suit: 'tide',  kind: 'spell', name: 'Undertow',        cost: 2, power: 0,  text: 'Echo: draw 1, gain 1 energy.', effect: 'echo' },
+  { id: 'falcon',   suit: 'storm', kind: 'crew',  name: 'Gale Falcon',     cost: 2, power: 3,  text: 'Zap: foe side −1 in this lane.', effect: 'zap1' },
+  { id: 'oracle',   suit: 'storm', kind: 'crew',  name: 'Static Oracle',   cost: 3, power: 3,  text: 'Echo: draw 1, gain 1 energy.', effect: 'echo' },
+  { id: 'tempest',  suit: 'storm', kind: 'spell', name: 'Tempest Lash',    cost: 3, power: 0,  text: 'Zap: foe side −3 in this lane.', effect: 'zap3' },
+  { id: 'pyre',     suit: 'ember', kind: 'crew',  name: 'Pyre Dancer',     cost: 2, power: 3,  text: 'Surge: your side +1 in this lane.', effect: 'boost1' },
+  { id: 'magma',    suit: 'ember', kind: 'spell', name: 'Magma Surge',     cost: 2, power: 0,  text: 'Surge +2 here, Zap foe −1.', effect: 'surge' },
+  { id: 'ashlord',  suit: 'ember', kind: 'crew',  name: 'Ashen Warlord',   cost: 5, power: 8,  text: 'Anchor: survives the sweep.', effect: 'anchor' },
 ];
 
 // One duelist's deck: 30 cards, every suit represented so any hand can
 // chase a combo, with the curve centred on 2–4 cost.
 const RECIPE = [
   ['kelp', 2], ['tidepool', 1], ['shell', 2], ['current', 1], ['siren', 2], ['wave', 1], ['leviathan', 1],
+  ['medic', 1], ['reef', 1], ['undertow', 1],
   ['gull', 2], ['spark', 1], ['kite', 2], ['gale', 1], ['witch', 1], ['thunder', 1], ['roc', 1],
+  ['falcon', 1], ['oracle', 1], ['tempest', 1],
   ['imp', 2], ['flare', 1], ['smith', 2], ['hound', 2], ['beacon', 1], ['phoenix', 1], ['forge', 1],
+  ['pyre', 1], ['magma', 1], ['ashlord', 1],
 ];
 
 let uid = 0;
