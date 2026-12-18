@@ -74,6 +74,12 @@ export const sfx = {
     noise({ dur: 0.35, gain: 0.14, freq: 420 });
     tone(98, { type: 'sine', dur: 0.4, gain: 0.16, slide: 55 });
   },
+  laneWin(suit) {
+    const base = { tide: 523, storm: 784, ember: 392 }[suit] || 523;
+    tone(base, { type: 'triangle', dur: 0.22, gain: 0.11, slide: base * 1.5 });
+    tone(base * 2, { type: 'sine', dur: 0.18, gain: 0.06, delay: 0.07 });
+  },
+  heavy() { tone(147, { type: 'sawtooth', dur: 0.35, gain: 0.07, slide: 98 }); noise({ dur: 0.3, gain: 0.06, freq: 300 }); },
   hurt() { tone(220, { type: 'sawtooth', dur: 0.25, gain: 0.06, slide: 110 }); },
   heal() { tone(523, { dur: 0.25, gain: 0.07, slide: 784 }); },
   turn() { tone(440, { type: 'triangle', dur: 0.12, gain: 0.05 }); },

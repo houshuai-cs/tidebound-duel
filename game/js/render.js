@@ -27,22 +27,27 @@ export function suitIcon(suit, size = 22) {
     <path d="M12 6c2.2 2.6 3.4 4.4 3.4 6.4a3.4 3.4 0 1 1-6.8 0C8.6 10.4 9.8 8.6 12 6Z" fill="#fff3d6"/></svg>`;
 }
 
-function keeperPortrait() {
-  return `<svg viewBox="0 0 96 96" class="portrait-svg" aria-hidden="true">
-    <defs><linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/>
-      <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></linearGradient></defs>
-    <polygon points="48,26 96,10 96,44" fill="url(#beam)" opacity=".55"/>
-    <polygon points="48,26 0,10 0,44" fill="url(#beam)" opacity=".35"/>
-    <path d="M38 96 L43 34 h10 L58 96 Z" fill="#e8e2d4"/>
-    <path d="M41.5 62 h13 l1.2 12 h-15.4 Z M43 40 h10 l.8 10 H42.2 Z" fill="#c94f42"/>
-    <rect x="40" y="24" width="16" height="12" rx="2" fill="#2b3448"/>
-    <circle cx="48" cy="30" r="4.6" fill="#ffd970"/>
-    <path d="M36 24 h24 l-4-8 H40 Z" fill="#2b3448"/>
-    <circle cx="48" cy="78" r="9" fill="#f2c49b"/>
-    <path d="M39 76 a9 9 0 0 1 18 0 l0-3 a9 7 0 0 0-18 0 Z" fill="#5b4632"/>
-    <circle cx="44.8" cy="78" r="1.3" fill="#26303f"/><circle cx="51.2" cy="78" r="1.3" fill="#26303f"/>
-    <path d="M45 83 q3 2 6 0" stroke="#8a5a3b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+export function keeperPortrait(enraged = false) {
+  const glow = enraged ? '#ff5a3d' : '#ffd970';
+  return `<svg viewBox="0 0 120 120" class="portrait-svg" aria-hidden="true">
+    <defs><radialGradient id="lampglow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="${glow}" stop-opacity=".85"/>
+      <stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="60" cy="58" r="52" fill="url(#lampglow)" opacity=".55"/>
+    <path d="M60 6 C38 6 28 26 30 46 L24 112 L96 112 L90 46 C92 26 82 6 60 6Z" fill="#1d2c47"/>
+    <path d="M60 14 C44 14 37 29 38 44 L34 112 L86 112 L82 44 C83 29 76 14 60 14Z" fill="#2b4066"/>
+    <ellipse cx="60" cy="46" rx="17" ry="20" fill="#f2c49b"/>
+    <path d="M43 42 a17 16 0 0 1 34 0 l0-6 a17 13 0 0 0-34 0Z" fill="#3d2c1e"/>
+    <circle cx="53.5" cy="47" r="2.1" fill="#1c1410"/><circle cx="66.5" cy="47" r="2.1" fill="#1c1410"/>
+    <path d="M50 41 q3.5-2 7 0 M63 41 q3.5-2 7 0" stroke="#3d2c1e" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="${enraged ? 'M53 60 q7-4 14 0' : 'M54 59 q6 3 12 0'}" stroke="#8a5a3b" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M38 78 q22 10 44 0 l3 34 L35 112Z" fill="#16263f"/>
+    <g class="lantern-swing">
+      <line x1="92" y1="66" x2="100" y2="84" stroke="#d4af37" stroke-width="2.4"/>
+      <rect x="92" y="84" width="16" height="20" rx="3" fill="#2b3448" stroke="#d4af37" stroke-width="2"/>
+      <circle cx="100" cy="94" r="5.5" fill="${glow}"/>
+      <circle cx="100" cy="94" r="11" fill="url(#lampglow)"/>
+    </g>
   </svg>`;
 }
 
@@ -70,8 +75,9 @@ export function cardEl(card, opts = {}) {
   el.dataset.uid = card.uid;
   el.title = `${card.name} — cost ${card.cost}, power ${card.power}. ${card.text}`;
   const home = opts.homeBonus ? '<span class="home-tag" title="Home tide: +1 in its own lane">+1</span>' : '';
+  const lock = card.locked ? '<span class="lock-tag" title="Locked by the Keeper: +1 cost">🔒</span>' : '';
   el.innerHTML = `
-    <div class="card-cost" title="Energy cost">${card.cost}</div>
+    <div class="card-cost${card.locked ? ' locked' : ''}" title="Energy cost">${card.cost}${lock}</div>
     <div class="card-power" title="Power">${card.kind === 'spell' ? '✦' : card.power}${home}</div>
     <div class="card-name">${card.name}</div>
     ${cardArt(card)}
@@ -114,20 +120,36 @@ function energyOrbs(energy, maxEnergy) {
 
 // The tug capsule on each lane's centre line: both totals and the damage
 // currently headed someone's way. This is the table's key readout.
+export function intentEstimate(state, laneIndex) {
+  // Incoming power the telegraph promises, so the badge reads the
+  // decision you actually face, not just the cards already down.
+  if (state.phase !== 'play') return 0;
+  let est = 0;
+  for (const intent of [state.intent, state.intent2]) {
+    if (intent && !intent.used && intent.lane === laneIndex) est += intent.heavy ? 7 : 4;
+  }
+  return est;
+}
+
+export function laneNet(state, laneIndex) {
+  const p = lanePower(state, laneIndex, 'player').total;
+  const a = lanePower(state, laneIndex, 'ai').total + intentEstimate(state, laneIndex);
+  const cap = RULES.damageCap + (hasBoon(state, p > a ? 'player' : 'ai', 'brand') ? 2 : 0);
+  const burn = LANES[laneIndex].suit === 'ember' ? 3 : 0;
+  return Math.sign(p - a) * Math.min(cap + burn, Math.abs(p - a));
+}
+
 function tugCapsule(state, laneIndex) {
   const p = lanePower(state, laneIndex, 'player');
   const a = lanePower(state, laneIndex, 'ai');
-  // One format on every lane: Keeper total, damage arrow, your total.
-  // ▲ = damage headed up to the Keeper, ▼ = damage headed down to you.
-  let verdict = 'TIED';
-  let cls = 'even';
-  if (p.total > a.total) { verdict = `↑ HIT ${Math.min(RULES.damageCap + (hasBoon(state,'player','brand')?2:0), p.total - a.total)}`; cls = 'ahead'; }
-  if (a.total > p.total) { verdict = `↓ TAKE ${Math.min(RULES.damageCap + (hasBoon(state,'ai','brand')?2:0), a.total - p.total)}`; cls = 'behind'; }
-  const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">COMBO +${side.combo}</span>` : '');
+  const net = laneNet(state, laneIndex);
+  const badge = net > 0 ? `▲+${net}` : net < 0 ? `▼${net}` : '═0';
+  const cls = net > 0 ? 'ahead' : net < 0 ? 'behind' : 'even';
+  const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">⚡+${side.combo}</span>` : '');
   return `<div class="tug ${cls}">
-      <span class="tug-side ai-side"><small>FOE</small>${a.total}${comboMark(a)}</span>
-      <span class="tug-verdict">${verdict}</span>
-      <span class="tug-side player-side"><small>YOU</small>${p.total}${comboMark(p)}</span>
+      <span class="tug-side ai-side">${a.total}${comboMark(a)}</span>
+      <span class="tug-badge ${cls}">${badge}</span>
+      <span class="tug-side player-side">${p.total}${comboMark(p)}</span>
     </div>`;
 }
 
@@ -142,24 +164,30 @@ export function renderTable(state, ui) {
   $('#keeper-life').innerHTML = lifeBar(state.ai.life);
   $('#keeper-pips').innerHTML = roundPips(state.wins, 'ai');
   $('#keeper-deck').innerHTML = `Deck ${state.ai.deck.length}` + boonChips(state, 'ai');
-  document.querySelector('.keeper-sub').innerHTML = state.ai.life <= 12
-    ? '<b class="enrage">⚠ LANTERN FLARING — she hits harder</b>'
-    : 'Lighthouse keeper · she shows her intent';
+  const enraged = state.ai.life <= 12;
+  document.querySelector('.keeper-sub').innerHTML = enraged
+    ? '<b class="enrage">🔥 LANTERN FLARING</b>' : '';
+  $('#keeper-portrait').innerHTML = keeperPortrait(enraged || state.intent?.heavy);
+  $('#keeper-portrait').classList.toggle('enraged', enraged);
+  const taunt = $('#keeper-taunt');
+  if (taunt) {
+    const line = state.phase !== 'play' ? ''
+      : enraged ? '“Two fires now, challenger.”'
+      : state.intent?.heavy ? '“Answer that, or bleed.”'
+      : state.ai.life <= 6 ? '“The light… hold…”' : '';
+    taunt.textContent = line;
+    taunt.className = line ? 'show' : '';
+  }
+  document.querySelector('#stage').classList.toggle('enraged', enraged && state.phase === 'play');
   const backs = $('#keeper-hand');
   backs.innerHTML = '';
   state.ai.hand.forEach(() => backs.appendChild(cardBackEl()));
 
   const intent = state.intent;
+  // No global intent bar: the ghost card in the lane says it all.
   const intentEl = $('#intent');
-  if (intent && state.phase === 'play') {
-    intentEl.className = `intent show suit-${intent.suit}${intent.heavy ? ' heavy' : ''}`;
-    intentEl.innerHTML = `${suitIcon(intent.suit, 26)}
-      <span>Keeper intent: <b>${intent.heavy ? 'HEAVY strike' : 'light play'} → ${LANES[intent.lane].name.toUpperCase()}</b>
-     </span>`;
-  } else {
-    intentEl.className = 'intent';
-    intentEl.innerHTML = '';
-  }
+  intentEl.className = 'intent';
+  intentEl.innerHTML = '';
 
   // The lighthouse beam itself, thrown onto the promised lane.
   const beam = document.querySelector('#intent-beam');
@@ -167,7 +195,7 @@ export function renderTable(state, ui) {
     if (intent && state.phase === 'play') {
       const centers = [228, 640, 1052];
       const cx = centers[intent.lane];
-      const color = SUITS[intent.suit].color;
+      const color = intent.heavy ? '#ff5a3d' : SUITS[intent.suit].color;
       beam.innerHTML = `<svg width="1280" height="720" viewBox="0 0 1280 720">
         <defs><linearGradient id="beamgrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="${color}" stop-opacity=".34"/>
@@ -190,7 +218,7 @@ export function renderTable(state, ui) {
     const targeted = ui.selectedUid != null && state.phase === 'play';
     lane.className = `lane suit-${laneDef.suit}`
       + (targeted ? ' targetable' : '')
-      + (intent && intent.lane === i && state.phase === 'play' ? ' intent-lane' : '')
+      + ([intent, state.intent2].some((it) => it && it.lane === i) && state.phase === 'play' ? ' intent-lane' : '')
       + (ui.clashingLane === i ? ' clashing' : '');
     lane.dataset.lane = i;
     lane.innerHTML = `
@@ -228,26 +256,36 @@ export function renderTable(state, ui) {
     if (state.lanes[i].ai.length === 0) {
       // The intent lane shows a ghost of the promised play, so the threat
       // (and the counter-play it invites) reads in a still frame.
-      aiCards.innerHTML = (intent && intent.lane === i && state.phase === 'play')
-        ? `<div class="ghost-card suit-${intent.suit}">${suitIcon(intent.suit, 40)}
-             <b>INCOMING</b><span>${intent.heavy ? 'HEAVY · est. 6–8 PWR' : 'light · est. 2–4 PWR'}</span></div>`
-        : '<div class="empty-slot">— open water —</div>';
+      const ghost = [intent, state.intent2].find((it) => it && it.lane === i && !it.used);
+      aiCards.innerHTML = (ghost && state.phase === 'play')
+        ? `<div class="ghost-card suit-${ghost.suit}${ghost.heavy ? ' heavy' : ''}">
+             <svg class="ghost-sword" viewBox="0 0 64 64" aria-hidden="true">
+               <g stroke="#ffe9a8" stroke-width="5" stroke-linecap="round">
+                 <line x1="14" y1="8" x2="44" y2="42"/><line x1="50" y1="8" x2="20" y2="42"/>
+               </g>
+               <g stroke="#d4af37" stroke-width="6" stroke-linecap="round">
+                 <line x1="38" y1="38" x2="50" y2="50"/><line x1="26" y1="38" x2="14" y2="50"/>
+               </g>
+               <circle cx="52" cy="54" r="4" fill="#ffe9a8"/><circle cx="12" cy="54" r="4" fill="#ffe9a8"/>
+             </svg>
+             <b>${ghost.heavy ? '6–8' : '3–4'}</b></div>`
+        : '<div class="empty-slot">·</div>';
     }
-    if (state.lanes[i].player.length === 0) playerCards.innerHTML = '<div class="empty-slot">— your move —</div>';
+    if (state.lanes[i].player.length === 0) playerCards.innerHTML = '<div class="empty-slot">·</div>';
     // Decision preview: with a card selected, each lane states the clash
     // outcome that play would produce right now (real lanePower maths).
     const sel = state.player.hand.find((c) => c.uid === ui.selectedUid);
-    if (sel && state.phase === 'play' && sel.kind === 'crew') {
+    if (sel && state.phase === 'play' && sel.kind === 'crew' && sel.suit === laneDef.suit) {
       state.lanes[i].player.push(sel);
       const np = lanePower(state, i, 'player').total;
       const na = lanePower(state, i, 'ai').total;
       state.lanes[i].player.pop();
       const combo = state.lanes[i].player.some((c) => c.suit === sel.suit);
-      const outcome = np > na ? `↑ HIT ${Math.min(RULES.damageCap, np - na)}`
-        : na > np ? `↓ TAKE ${Math.min(RULES.damageCap, na - np)}` : 'TIED';
+      const effA = na + intentEstimate(state, i);
+      const net = Math.sign(np - effA) * Math.min(RULES.damageCap, Math.abs(np - effA));
       const tag = document.createElement('div');
-      tag.className = 'preview-tag' + (combo ? ' combo' : '') + (intent && intent.lane === i ? ' counter' : '');
-      tag.textContent = `${intent && intent.lane === i ? '🛡 COUNTER' : combo ? '✨ COMBO' : 'play here'} → ${outcome} DMG`;
+      tag.className = 'preview-tag' + (combo ? ' combo' : '') + (net < 0 ? ' danger' : '');
+      tag.textContent = net > 0 ? `▲+${net}` : net < 0 ? `▼${net}` : '═0';
       lane.appendChild(tag);
     }
     lane.addEventListener('click', () => ui.onLane(i));
@@ -276,8 +314,24 @@ export function renderTable(state, ui) {
 
   const endBtn = $('#end-turn');
   endBtn.disabled = state.phase !== 'play';
-  endBtn.textContent = state.phase === 'play' ? 'CLASH! ⚔' : (state.phase === 'ai' ? 'Keeper plays…' : 'Clashing…');
+  const netAll = [0, 1, 2].reduce((sum, i) => sum + laneNet(state, i), 0);
+  endBtn.textContent = state.phase === 'play'
+    ? `CLASH! ${netAll > 0 ? '▲+' + netAll : netAll < 0 ? '▼' + netAll : '═0'}`
+    : (state.phase === 'ai' ? 'Keeper…' : '⚔⚔⚔');
 
+  const arc = document.querySelector('#aim-arc');
+  if (arc) {
+    const selCard = state.player.hand.find((c) => c.uid === ui.selectedUid);
+    if (selCard && state.phase === 'play') {
+      const laneCx = [228, 640, 1052][LANES.findIndex((l) => l.suit === selCard.suit)];
+      arc.innerHTML = `<svg width="1280" height="720" viewBox="0 0 1280 720">
+        <path d="M 640 612 Q ${(640 + laneCx) / 2} 380 ${laneCx} 452" fill="none"
+          stroke="#ffe9a8" stroke-width="4" stroke-dasharray="10 9" stroke-linecap="round" opacity=".9"/>
+        <circle cx="${laneCx}" cy="452" r="13" fill="none" stroke="#ffe9a8" stroke-width="4"/>
+        <circle cx="${laneCx}" cy="452" r="4.5" fill="#ffe9a8"/></svg>`;
+      arc.className = 'show';
+    } else { arc.className = ''; arc.innerHTML = ''; }
+  }
   $('#banner').textContent = ui.banner || '';
   $('#banner').className = ui.banner ? 'show' : '';
   const logEl = $('#log');
@@ -304,6 +358,7 @@ export function renderOverlay(state, ui) {
           <div>${suitIcon('storm', 20)}<span><b>Read the intent</b> beam: she must open there — plan around it.</span></div>
           <div>${suitIcon('ember', 20)}<span><b>Clash:</b> each lane's excess power wounds the loser. Win 2 rounds.</span></div>
           <div><span class="how-boon">✦</span><span><b>Draft a boon</b> after every round you win — build your edge.</span></div>
+          <div>${suitIcon('ember', 20)}<span><b>Lane prizes:</b> Tide mends +3 ♥ · Storm surges ⚡/locks 🔒 · Ember burns +3 🔥. At half life she strikes <b>two lanes</b>.</span></div>
         </div>
         <button id="start-btn" class="big-btn">⚓ Start the Duel</button>
         <p class="keys">Mouse or keys: 1–7 select card · Q W E choose lane · Space clash · M mute</p>
@@ -386,4 +441,14 @@ export function floatDamage(laneIndex, side, amount) {
   el.textContent = `−${amount} ♥`;
   lane.appendChild(el);
   setTimeout(() => el.remove(), 1400);
+}
+
+export function floatEffect(laneIndex, text) {
+  const lane = document.querySelector(`.lane[data-lane="${laneIndex}"]`);
+  if (!lane || !text) return;
+  const el = document.createElement('div');
+  el.className = 'float-effect';
+  el.textContent = text;
+  lane.appendChild(el);
+  setTimeout(() => el.remove(), 1500);
 }

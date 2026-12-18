@@ -12,9 +12,10 @@
   <div id="stage" aria-label="Tidebound Duel game table">
     <header id="keeper-bar">
       <div id="keeper-portrait" aria-hidden="true"></div>
+      <div id="keeper-taunt" aria-hidden="true"></div>
       <div class="keeper-id">
         <div class="keeper-name">Keeper Maren <span id="keeper-pips"></span></div>
-        <div class="keeper-sub">Lighthouse keeper · she shows her intent</div>
+        <div class="keeper-sub"></div>
         <div id="keeper-life"></div>
       </div>
       <div id="keeper-hand" aria-label="The Keeper's hand, face down"></div>
@@ -22,6 +23,7 @@
     </header>
 
     <div id="intent-beam" aria-hidden="true"></div>
+    <div id="aim-arc" aria-hidden="true"></div>
     <div id="intent" role="status"></div>
     <main id="lanes" aria-label="Three lanes: Tide, Storm and Ember"></main>
     <div id="banner" aria-live="polite"></div>
@@ -29,7 +31,7 @@
 
     <footer id="player-bar">
       <div class="player-id">
-        <div class="player-name">You, the Challenger <span id="player-pips"></span></div>
+        <div class="player-name">Challenger <span id="player-pips"></span></div>
         <div id="player-life"></div>
         <div id="player-energy"></div>
         <div id="turn-label">Round 1 · Turn 1</div>
@@ -39,9 +41,9 @@
       <div class="player-actions">
         <button id="end-turn" type="button">CLASH! ⚔</button>
         <div class="mini-row">
-          <button id="mute-btn" class="mini-btn" type="button">🔊 Sound</button>
-          <button id="help-btn" class="mini-btn" type="button">? How to play</button>
-          <button id="restart-btn" class="mini-btn" type="button">↻ Restart</button>
+          <button id="mute-btn" class="mini-btn" type="button">🔊</button>
+          <button id="help-btn" class="mini-btn" type="button">?</button>
+          <button id="restart-btn" class="mini-btn" type="button">↻</button>
         </div>
       </div>
     </footer>

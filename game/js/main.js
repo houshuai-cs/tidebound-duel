@@ -7,7 +7,7 @@
 import { declareIntent, planTurn } from './ai.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { LANES } from './deck.js';
-import { burst, floatDamage, renderOverlay, renderTable, suitIcon } from './render.js';
+import { burst, floatDamage, floatEffect, renderOverlay, renderTable, suitIcon } from './render.js';
 import {
   RULES, beginNextTurn, grantBoon, lanePower, newMatch, offerBoons, playCard,
   resolveClash, roundWinner, shotTableau, startRound, sweepLanes,
@@ -142,21 +142,25 @@ async function endTurn() {
   const results = resolveClash(state);
   for (const r of results) {
     ui.clashingLane = r.lane;
-    draw();
+    draw(); // cards lunge (CSS), ghost flips away
+    await wait(150); // hitstop
     if (r.damageTo) {
       floatDamage(r.lane, r.damageTo, r.damage);
+      if (r.effect) floatEffect(r.lane, r.effect);
       burst(r.lane, LANES[r.lane].suit, r.damage >= 4);
-      if (r.damage >= 4) {
+      sfx.laneWin(LANES[r.lane].suit);
+      if (r.damage >= 5) {
         const stage = document.querySelector('#stage');
         stage.classList.remove('stage-shake');
         void stage.offsetWidth;
         stage.classList.add('stage-shake');
+        sfx.heavy();
       }
       if (r.damageTo === 'player') sfx.hurt();
     } else if (r.player.combo > 0 || r.ai.combo > 0) {
       burst(r.lane, LANES[r.lane].suit, false);
     }
-    await wait(620);
+    await wait(300);
   }
   ui.clashingLane = null;
   draw();
@@ -218,25 +222,6 @@ function bindControls() {
     draw();
   });
   document.querySelector('#restart-btn').addEventListener('click', onStart);
-  document.querySelector('#keeper-portrait').innerHTML =
-    `<div style="width:88px;height:88px">${''}</div>`;
-  // Portrait is drawn by render's keeper art via the title panel; the bar
-  // uses a compact lighthouse mark instead.
-  document.querySelector('#keeper-portrait').innerHTML =
-    `<svg viewBox="0 0 96 96" class="portrait-svg" aria-hidden="true">
-       <polygon points="48,26 96,8 96,46" fill="#ffe9a8" opacity=".28"/>
-       <polygon points="48,26 0,8 0,46" fill="#ffe9a8" opacity=".18"/>
-       <path d="M38 96 L43 34 h10 L58 96 Z" fill="#e8e2d4"/>
-       <path d="M41.5 62 h13 l1.2 12 h-15.4 Z M43 40 h10 l.8 10 H42.2 Z" fill="#c94f42"/>
-       <rect x="40" y="24" width="16" height="12" rx="2" fill="#2b3448"/>
-       <circle cx="48" cy="30" r="4.6" fill="#ffd970"/>
-       <path d="M36 24 h24 l-4-8 H40 Z" fill="#2b3448"/>
-       <circle cx="48" cy="78" r="9" fill="#f2c49b"/>
-       <path d="M39 76 a9 9 0 0 1 18 0 l0-3 a9 7 0 0 0-18 0 Z" fill="#5b4632"/>
-       <circle cx="44.8" cy="78" r="1.3" fill="#26303f"/><circle cx="51.2" cy="78" r="1.3" fill="#26303f"/>
-       <path d="M45 83 q3 2 6 0" stroke="#8a5a3b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-     </svg>`;
-
   addEventListener('keydown', (ev) => {
     const key = ev.key.toLowerCase();
     if (ui.screen === 'title' && (key === 'enter' || key === ' ')) { onStart(); return; }

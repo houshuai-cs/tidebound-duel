@@ -501,3 +501,86 @@ body {
 .title-panel .keys { margin-top: 10px; }
 #hand .card-art { height: 50px; }
 #hand .card-name { min-height: 26px; }
+
+/* ===== polish round 3: declutter, keeper presence, lane identity ===== */
+html, body { background: #070E1A; }
+#stage-wrap { background: radial-gradient(1200px 700px at 50% 30%, #0d2242 0%, #070E1A 70%); }
+#stage { background:
+    radial-gradient(circle at 94% 6%, #ffe9a8 0 15px, rgba(255,233,168,.25) 16px 28px, transparent 42px),
+    radial-gradient(2px 2px at 12% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 28% 5%, #cfe8ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 44% 10%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 61% 6%, #cfe8ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 74% 13%, #fff 50%, transparent 51%),
+    linear-gradient(180deg, #0a1830 0%, #070E1A 55%, #050b16 100%); }
+#stage.enraged { box-shadow: inset 0 0 130px rgba(229,72,77,.5), inset 0 0 0 2px rgba(229,72,77,.55), 0 30px 80px rgba(0,0,0,.65); }
+.lane.suit-tide { border-color: rgba(47,183,232,.95); background: linear-gradient(180deg, rgba(11,95,134,.42), rgba(7,40,66,.25)); box-shadow: inset 0 0 54px rgba(47,183,232,.30); }
+.lane.suit-storm { border-color: rgba(166,120,255,.95); background: linear-gradient(180deg, rgba(75,42,143,.46), rgba(38,20,80,.28)); box-shadow: inset 0 0 54px rgba(166,120,255,.32); }
+.lane.suit-ember { border-color: rgba(255,122,45,.95); background: linear-gradient(180deg, rgba(143,61,11,.46), rgba(80,32,6,.28)); box-shadow: inset 0 0 54px rgba(255,122,45,.32); }
+.lane-motto { display: block; font-size: 12.5px; font-weight: 800; font-style: normal; color: #ffe9a8; }
+.lane-name { font-size: 21px; }
+#intent { display: none; }
+#lanes { top: 122px; height: 378px; }
+
+/* keeper portrait top-centre, taunt bubble */
+#keeper-bar { height: 112px; }
+#keeper-portrait { position: absolute; left: 50%; top: 2px; transform: translateX(-50%);
+  width: 108px; height: 108px; z-index: 6; pointer-events: none; }
+#keeper-portrait.enraged { filter: drop-shadow(0 0 22px rgba(255,90,61,.85)); }
+.lantern-swing { transform-origin: 92px 66px; animation: swing 2.6s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+#keeper-taunt { position: absolute; right: calc(50% + 62px); top: 26px; z-index: 7;
+  font-size: 16px; font-weight: 800; font-style: italic; color: #2b1c08;
+  background: #fdf6e3; border: 2px solid #d4af37; border-radius: 14px; padding: 6px 14px;
+  opacity: 0; transform: translateY(6px) scale(.92); transition: all .3s ease; pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0,0,0,.5); white-space: nowrap; }
+#keeper-taunt.show { opacity: 1; transform: none; }
+#keeper-taunt::before { content: ""; position: absolute; right: -9px; top: 16px;
+  border: 5px solid transparent; border-left-color: #fdf6e3; border-right: 0; }
+.keeper-id { min-width: 250px; }
+#keeper-hand { margin-left: auto; margin-right: 190px; }
+
+/* tug badge */
+.tug { gap: 14px; padding: 5px 18px; }
+.tug-side { font-size: 30px; min-width: 30px; }
+.tug-badge { font-size: 26px; font-weight: 900; min-width: 74px; text-align: center;
+  border-radius: 999px; padding: 2px 12px; color: #0a1a33; background: #dbeafe; }
+.tug-badge.ahead { background: linear-gradient(180deg,#ffe9a8,#f0b93e); box-shadow: 0 0 18px rgba(240,185,62,.75); }
+.tug-badge.behind { background: linear-gradient(180deg,#ff8a7a,#e5484d); color: #fff;
+  box-shadow: 0 0 18px rgba(229,72,77,.8); animation: badgePulse .8s ease-in-out infinite alternate; }
+@keyframes badgePulse { from { transform: scale(1); } to { transform: scale(1.09); } }
+.combo-mark { font-size: 11px; }
+
+/* ghost: pulsing sword + big number */
+.ghost-card { gap: 2px; }
+.ghost-card.heavy { border-color: #ff5a3d; background: rgba(140,30,20,.42);
+  box-shadow: 0 0 30px rgba(255,90,61,.55), inset 0 0 30px rgba(255,90,61,.35); }
+.ghost-sword { width: 58px; height: 58px; line-height: 1; animation: swordPulse .7s ease-in-out infinite alternate;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+@keyframes swordPulse { from { transform: scale(1) rotate(-6deg); } to { transform: scale(1.18) rotate(6deg); } }
+.ghost-card b { font-size: 40px; letter-spacing: 0; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.55); }
+.ghost-card.heavy b { color: #ffd9d2; }
+.preview-tag { font-size: 20px; top: 40px; padding: 2px 16px; }
+.preview-tag.danger { background: linear-gradient(90deg,#ff8a7a,#e5484d); color: #fff; }
+.empty-slot { font-size: 26px; opacity: .5; }
+.lock-tag { position: absolute; bottom: -12px; left: -8px; font-size: 15px; }
+.card-cost.locked { background: radial-gradient(circle at 34% 30%, #ffb3ab, #e5484d 62%, #8f1d24); }
+
+/* aim arc + clash lunge + effect floats */
+#aim-arc { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s ease; }
+#aim-arc.show { opacity: 1; }
+.lane.clashing .ai-cards .card { transform: translateY(20px) scale(1.05); }
+.lane.clashing .player-cards .card { transform: translateY(-20px) scale(1.05); }
+.lane.clashing .ghost-card { animation: ghostFlip .45s ease forwards; }
+@keyframes ghostFlip { to { transform: rotateY(90deg) scale(.8); opacity: 0; } }
+.lane .card { transition: transform .16s ease; }
+.float-effect { position: absolute; left: 50%; top: 44%; z-index: 8; transform: translateX(-50%);
+  font-size: 25px; font-weight: 900; color: #ffe9a8; white-space: nowrap;
+  text-shadow: 0 2px 0 #7a4d00, 0 8px 20px rgba(0,0,0,.8); pointer-events: none;
+  animation: floatUp 1.5s ease-out forwards; }
+.energy-label { display: none; }
+#player-deck, #keeper-deck { font-size: 12px; opacity: .75; }
+#keeper-taunt { transition: none; }
+#aim-arc { z-index: 8; }
+.title-panel .how > div { padding: 6px 14px; }
+.title-panel .keys { margin-top: 8px; }

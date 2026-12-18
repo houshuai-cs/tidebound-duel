@@ -36,6 +36,21 @@ export function declareIntent(state) {
   // Lantern flaring: at half life her telegraphs turn HEAVY sooner.
   const heavy = commit >= 5 || (state.ai.life <= 12 && commit >= 3);
   state.intent = { lane: best.lane, suit: best.suit, used: false, heavy };
+  // Lantern flaring: at half life she telegraphs a second strike —
+  // the WAKE (est. 3-4) in another lane. Two fires, one bucket.
+  state.intent2 = null;
+  if (state.ai.life <= 12) {
+    let second = null;
+    for (const card of hand) {
+      for (let lane = 0; lane < LANES.length; lane++) {
+        if (lane === best.lane) continue;
+        let score = card.power + (LANES[lane].suit === card.suit ? 2 : 0)
+          + lanePower(state, lane, 'player').total * 0.3;
+        if (!second || score > second.score) second = { lane, suit: card.suit, score };
+      }
+    }
+    if (second) state.intent2 = { lane: second.lane, suit: second.suit, used: false, heavy: false, wake: true };
+  }
   return state.intent;
 }
 
@@ -68,9 +83,12 @@ function playValue(state, card, lane) {
   let value = swing * 1.0;
   if (before <= 0 && after > 0) value += 2.2;
   if (before > 3) value -= (before - 3) * 0.45; // already won: don't overcommit
-  if (state.intent && lane === state.intent.lane && card.suit === state.intent.suit && !state.intent.used) {
-    value += 1.6;
+  for (const intent of [state.intent, state.intent2]) {
+    if (intent && lane === intent.lane && card.suit === intent.suit && !intent.used) value += 1.6;
   }
+  // Lane prizes: ember burn and tide mend swing life totals, storm
+  // locks the challenger's priciest card. Fight where it pays.
+  if (after > 0) value += { tide: 0.9, storm: 0.8, ember: 1.1 }[LANES[lane].suit];
   value -= card.cost * 0.55;
   return value;
 }
@@ -83,7 +101,8 @@ function playValue(state, card, lane) {
 export function planTurn(state) {
   const sim = structuredClone({
     ai: state.ai, player: state.player, lanes: state.lanes,
-    intent: state.intent, turn: state.turn, log: [], stats: state.stats, boons: state.boons,
+    intent: state.intent, intent2: state.intent2, bonusEnergy: state.bonusEnergy,
+    turn: state.turn, log: [], stats: state.stats, boons: state.boons,
   });
   sim.rng = state.rng;
   const plays = [];
@@ -92,12 +111,13 @@ export function planTurn(state) {
     // The telegraph is a contract: her first play must be a card of the
     // promised suit into the promised lane, if she holds one she can pay
     // for. Breaking her word would read as a bug, not as cunning.
-    const mustHonour = step === 0 && sim.intent && sim.ai.hand.some(
-      (c) => c.suit === sim.intent.suit && !canPlay(sim, 'ai', c, sim.intent.lane));
+    const pending = [sim.intent, sim.intent2].filter((it) => it && !it.used
+      && sim.ai.hand.some((c) => c.suit === it.suit && !canPlay(sim, 'ai', c, it.lane)));
+    const mustHonour = step < 2 && pending.length ? pending[0] : null;
     for (const card of sim.ai.hand) {
-      if (mustHonour && card.suit !== sim.intent.suit) continue;
+      if (mustHonour && card.suit !== mustHonour.suit) continue;
       for (let lane = 0; lane < LANES.length; lane++) {
-        if (mustHonour && lane !== sim.intent.lane) continue;
+        if (mustHonour && lane !== mustHonour.lane) continue;
         if (canPlay(sim, 'ai', card, lane)) continue;
         const value = playValue(sim, card, lane) + state.rng() * 0.9; // she is good, not perfect
         if (!best || value > best.value) best = { card, lane, value };

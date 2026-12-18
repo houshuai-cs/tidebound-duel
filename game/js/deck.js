@@ -12,10 +12,14 @@ export const SUITS = {
   ember: { name: 'Ember', shape: 'diamond',  color: '#ff9a3d', deep: '#8f3d0b', glyph: '◆' },
 };
 
+// Lane-win effects break the three-lane equivalence: each lane is a
+// different prize, so where you fight matters as much as how hard.
+//   Tide win  -> mend +3 life        Storm win -> surge / lock
+//   Ember win -> burn +3 extra
 export const LANES = [
-  { suit: 'tide',  name: 'Tide Lane',  motto: 'The sea provides' },
-  { suit: 'storm', name: 'Storm Lane', motto: 'Lightning decides' },
-  { suit: 'ember', name: 'Ember Lane', motto: 'Fire remembers' },
+  { suit: 'tide',  name: 'Tide',  motto: 'Mend +3 ♥' },
+  { suit: 'storm', name: 'Storm', motto: 'Surge ⚡ · Lock 🔒' },
+  { suit: 'ember', name: 'Ember', motto: 'Burn +3 🔥' },
 ];
 
 // kind: 'crew' stays in a lane until the wave sweeps it away.

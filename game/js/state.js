@@ -75,7 +75,9 @@ export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
     ai: duelist(rng),
     // lanes[i] = { player: [cards], ai: [cards], mod: {player: n, ai: n} }
     lanes: LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 }, spells: [] })),
-    intent: null, // { lane, suit } telegraphed by the Keeper
+    intent: null, // { lane, suit, heavy } telegraphed by the Keeper
+    intent2: null, // WAKE strike: second telegraph once she is at half life
+    bonusEnergy: { player: 0, ai: 0 }, // Storm-lane surge, paid next turn
     boons: { player: [], ai: [] }, // drafted round-win upgrades
     log: [],
     lastClash: null,
@@ -99,6 +101,8 @@ export function startRound(state) {
   state.lanes = LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 }, spells: [] }));
   state.turn = 1;
   state.lastClash = null;
+  state.intent2 = null;
+  state.bonusEnergy = { player: 0, ai: 0 };
   state.phase = 'play';
   state.player.energy += 1; // challenger's initiative on turn 1
   // Catch-up: whoever lost the previous round starts with +1 energy,
@@ -141,7 +145,12 @@ export function lanePower(state, laneIndex, side) {
   // Same-suit pair = combo +2; a pair in its home lane resonates for +3.
   let combo = 0;
   for (const [suit, n] of Object.entries(suitCounts)) {
-    if (n >= 2) combo = Math.max(combo, (suit === LANES[laneIndex].suit ? 3 : RULES.comboBonus) + (hasBoon(state, side, 'charm') ? 1 : 0));
+    if (n >= 2) {
+      // Lantern flaring: at half life the Keeper's home combos resonate
+      // for +5 instead of +3 — her pairs become must-answer threats.
+      const homeCombo = side === 'ai' && state.ai.life <= 12 ? 5 : 3;
+      combo = Math.max(combo, (suit === LANES[laneIndex].suit ? homeCombo : RULES.comboBonus) + (hasBoon(state, side, 'charm') ? 1 : 0));
+    }
   }
   const mod = lane.mod[side];
   return { base, home, combo, mod, total: Math.max(0, base + home + combo + mod), suitCounts };
@@ -185,10 +194,12 @@ export function playCard(state, side, cardUid, laneIndex) {
   // exchange you get to plan your whole turn around knowing it. A power
   // bonus on top made her win ~55% of simulated rounds; without it the
   // challenger who reads the beam is rewarded instead.
-  if (side === 'ai' && state.intent && !state.intent.used
-      && laneIndex === state.intent.lane && card.suit === state.intent.suit) {
-    state.intent.used = true;
-    events.push({ type: 'intentHonoured', lane: laneIndex });
+  for (const intent of [state.intent, state.intent2]) {
+    if (side === 'ai' && intent && !intent.used
+        && laneIndex === intent.lane && card.suit === intent.suit) {
+      intent.used = true;
+      events.push({ type: 'intentHonoured', lane: laneIndex });
+    }
   }
   if (side === 'player') state.stats.played++;
   log(state, `${side === 'player' ? 'You play' : 'Keeper plays'} ${card.name} → ${LANES[laneIndex].name}.`);
@@ -229,6 +240,27 @@ export function resolveClash(state) {
     if (p.total > a.total) { damageTo = 'ai'; damage = Math.min(RULES.damageCap + (hasBoon(state,'player','brand')?2:0), p.total - a.total); }
     if (a.total > p.total) { damageTo = 'player'; damage = Math.min(RULES.damageCap + (hasBoon(state,'ai','brand')?2:0), a.total - p.total); }
     if (p.combo > 0) state.stats.combos++;
+    // Lane-win effects: the prize depends on which lane you took.
+    let effect = null;
+    const winner = damageTo === 'ai' ? 'player' : damageTo === 'player' ? 'ai' : null;
+    if (winner && LANES[i].suit === 'ember') {
+      damage += 3; effect = '🔥 BURN +3';
+    }
+    if (winner && LANES[i].suit === 'tide') {
+      const cap = RULES.life + (hasBoon(state, winner, 'heart') ? 4 : 0);
+      const healed = Math.min(3, Math.max(0, cap - state[winner].life));
+      state[winner].life += healed;
+      effect = `♥ MEND +${healed}`;
+    }
+    if (winner === 'player' && LANES[i].suit === 'storm') {
+      state.bonusEnergy.player += 1; effect = '⚡ SURGE +1';
+    }
+    if (winner === 'ai' && LANES[i].suit === 'storm' && state.player.hand.length) {
+      // She locks your priciest card: +1 cost until it is played.
+      const target = [...state.player.hand].sort((x, y) => y.cost - x.cost)[0];
+      target.cost += 1; target.locked = true;
+      effect = `🔒 ${target.name} +1`;
+    }
     if (damageTo) {
       state[damageTo].life -= damage;
       if (damageTo === 'ai') state.stats.damageDealt += damage;
@@ -237,7 +269,7 @@ export function resolveClash(state) {
     } else {
       log(state, `${LANES[i].name}: ${p.total} vs ${a.total} — held.`);
     }
-    results.push({ lane: i, player: p, ai: a, damageTo, damage });
+    results.push({ lane: i, player: p, ai: a, damageTo, damage, effect });
   }
   state.lastClash = results;
   return results;
@@ -277,7 +309,8 @@ export function beginNextTurn(state) {
   for (const side of ['player', 'ai']) {
     const d = state[side];
     d.maxEnergy = Math.min(RULES.energyMax + (hasBoon(state, side, 'oil') ? 1 : 0), d.maxEnergy + 1);
-    d.energy = d.maxEnergy;
+    d.energy = d.maxEnergy + (state.bonusEnergy?.[side] || 0);
+    if (state.bonusEnergy) state.bonusEnergy[side] = 0;
     drawCards(state, side, RULES.drawPerTurn + (hasBoon(state, side, 'tide') ? 1 : 0));
   }
   state.phase = 'play';
@@ -305,8 +338,8 @@ export function shotTableau(state) {
   // wave (Shellback, Phoenix), your fresh plays this turn, and her HEAVY
   // intent pointed at the empty Storm lane she is about to push.
   put('ai', 0, 'shell');
-  put('player', 0, 'siren'); put('player', 0, 'kelp'); // tide pair → combo
-  put('player', 1, 'kite');
+  put('player', 0, 'siren'); put('player', 0, 'kelp'); // tide pair → combo ▲
+  // Storm lane left open under her HEAVY ghost: the red ▼ decision.
   put('ai', 2, 'phoenix');
   put('player', 2, 'hound');
   state.lanes[0].mod.player = 0;
@@ -315,6 +348,7 @@ export function shotTableau(state) {
   state.ai.hand = ['gull', 'smith', 'thunder', 'kelp'].map(makeCard);
   state.boons = { player: ['charm'], ai: ['heart'] };
   state.intent = { lane: 1, suit: 'storm', used: false, heavy: true };
+  state.intent2 = { lane: 2, suit: 'ember', used: false, heavy: false, wake: true };
   state.phase = 'play';
   log(state, 'Keeper intent: Storm lane, Storm suit, HEAVY — answer it or bleed.');
   return state;

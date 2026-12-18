@@ -17,6 +17,13 @@ whether to answer it, bait it, or bleed and win elsewhere.
 - The Keeper answers, bound to open with her telegraphed intent. Then every
   lane clashes: the stronger side deals the excess power (capped at 5) to the
   loser's life, and the wave sweeps the lane clean except Anchored cards.
+- Each lane pays a different prize: Tide mends +3 life, Storm surges +1
+  energy (the Keeper locks your priciest card +1 cost instead), Ember burns
+  for +3 extra. Win a round and draft 1 of 3 permanent boons.
+- At half life the Keeper's lantern flares: she telegraphs TWO strikes
+  (HEAVY 6–8 plus a WAKE 3–4) and her home combos resonate for +5.
+- Every lane centre carries one net badge (▲+5 / ▼-4 / ═0) that already
+  counts the incoming telegraphed power, so the decision reads at a glance.
 - 24 life each, best of three rounds, draw 2 a turn. Mouse or keyboard
   (1–7 select, Q/W/E lane, Space clash, M mute). Synthesised WebAudio sound,
   no audio files, no network requests — it plays fully offline.
