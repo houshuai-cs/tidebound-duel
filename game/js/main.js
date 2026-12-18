@@ -1,0 +1,248 @@
+// Tidebound Duel — entry point and turn flow.
+// Title → play cards → Keeper answers her telegraphed intent → clash →
+// sweep → next turn, until someone takes two rounds.
+// Screenshot states: ?shot=title|table|win|loss pins a deterministic
+// tableau (real renders of this same code, dealt by hand in state.js).
+
+import { declareIntent, planTurn } from './ai.js';
+import { isMuted, setMuted, sfx } from './audio.js';
+import { LANES } from './deck.js';
+import { floatDamage, renderOverlay, renderTable, suitIcon } from './render.js';
+import {
+  RULES, beginNextTurn, lanePower, newMatch, playCard, resolveClash,
+  roundWinner, shotTableau, startRound, sweepLanes,
+} from './state.js';
+
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
+const seed = Number(params.get('seed')) || undefined;
+
+let state = newMatch(seed);
+const ui = {
+  screen: 'title', // title | table | round | win | loss
+  selectedUid: null,
+  banner: '',
+  justPlayedUid: null,
+  clashingLane: null,
+  roundText: '',
+  onCard, onLane, onStart, onNextRound,
+};
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function draw() {
+  renderTable(state, ui);
+  renderOverlay(state, ui);
+  const status = document.querySelector('#status');
+  if (status) {
+    status.textContent = `Round ${state.round}, turn ${state.turn}. `
+      + `Your life ${state.player.life}, Keeper life ${state.ai.life}. `
+      + (state.intent ? `Keeper intent: ${LANES[state.intent.lane].name}.` : '');
+  }
+}
+
+async function showBanner(text, ms = 900) {
+  ui.banner = text;
+  draw();
+  await wait(ms);
+  ui.banner = '';
+  draw();
+}
+
+function fitStage() {
+  const stage = document.querySelector('#stage');
+  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `scale(${scale})`;
+}
+addEventListener('resize', fitStage);
+
+function onStart() {
+  state = newMatch(seed);
+  ui.screen = 'table';
+  ui.selectedUid = null;
+  startRound(state);
+  declareIntent(state);
+  sfx.turn();
+  draw();
+}
+
+function onNextRound() {
+  state.round++;
+  ui.screen = 'table';
+  ui.selectedUid = null;
+  startRound(state);
+  declareIntent(state);
+  draw();
+}
+
+function onCard(uid) {
+  if (state.phase !== 'play' || ui.screen !== 'table') return;
+  const card = state.player.hand.find((c) => c.uid === uid);
+  if (!card) return;
+  if (card.cost > state.player.energy) {
+    showBanner('NOT ENOUGH ENERGY', 650);
+    return;
+  }
+  ui.selectedUid = ui.selectedUid === uid ? null : uid;
+  sfx.select();
+  draw();
+}
+
+function onLane(laneIndex) {
+  if (state.phase !== 'play' || ui.screen !== 'table' || ui.selectedUid == null) return;
+  const card = state.player.hand.find((c) => c.uid === ui.selectedUid);
+  const result = playCard(state, 'player', ui.selectedUid, laneIndex);
+  if (result.error) {
+    showBanner(result.error.toUpperCase(), 700);
+    return;
+  }
+  ui.selectedUid = null;
+  ui.justPlayedUid = card.uid;
+  if (card.kind === 'spell') sfx.spell(card.suit); else sfx.play(card.suit);
+  if (lanePower(state, laneIndex, 'player').combo > 0) {
+    sfx.combo();
+    showBanner('COMBO!', 650);
+  }
+  draw();
+  setTimeout(() => { ui.justPlayedUid = null; }, 500);
+}
+
+async function endTurn() {
+  if (state.phase !== 'play' || ui.screen !== 'table') return;
+  ui.selectedUid = null;
+  state.phase = 'ai';
+  draw();
+
+  // The Keeper plays her planned turn, one card at a time so you can
+  // watch her honour (or break) the intent she telegraphed.
+  const plays = planTurn(state);
+  for (const play of plays) {
+    await wait(620);
+    const card = state.ai.hand.find((c) => c.uid === play.uid);
+    if (!card) continue;
+    playCard(state, 'ai', play.uid, play.lane);
+    ui.justPlayedUid = card.uid;
+    if (card.kind === 'spell') sfx.spell(card.suit); else sfx.play(card.suit);
+    draw();
+  }
+  ui.justPlayedUid = null;
+  await wait(520);
+
+  // Clash, lane by lane.
+  state.phase = 'clash';
+  sfx.clash();
+  await showBanner('CLASH!', 700);
+  const results = resolveClash(state);
+  for (const r of results) {
+    ui.clashingLane = r.lane;
+    draw();
+    if (r.damageTo) {
+      floatDamage(r.lane, r.damageTo, r.damage);
+      if (r.damageTo === 'player') sfx.hurt();
+    }
+    await wait(620);
+  }
+  ui.clashingLane = null;
+  draw();
+  await wait(420);
+  sweepLanes(state);
+  draw();
+
+  const winner = roundWinner(state);
+  if (winner) {
+    if (winner !== 'draw') state.wins[winner]++;
+    state.lastRoundWinner = winner;
+    if (state.wins.player >= RULES.roundsToWin || state.wins.ai >= RULES.roundsToWin) {
+      state.phase = 'matchEnd';
+      const won = state.wins.player > state.wins.ai;
+      ui.screen = won ? 'win' : 'loss';
+      if (won) sfx.win(); else sfx.lose();
+      draw();
+      return;
+    }
+    state.phase = 'roundEnd';
+    ui.roundText = winner === 'draw'
+      ? 'BOTH LANTERNS GUTTER — ROUND DRAWN'
+      : winner === 'player' ? 'ROUND TO YOU ⚓' : 'ROUND TO THE KEEPER';
+    ui.screen = 'round';
+    draw();
+    return;
+  }
+
+  beginNextTurn(state);
+  declareIntent(state);
+  sfx.turn();
+  draw();
+}
+
+function bindControls() {
+  document.querySelector('#end-turn').addEventListener('click', endTurn);
+  document.querySelector('#mute-btn').addEventListener('click', (ev) => {
+    setMuted(!isMuted());
+    ev.currentTarget.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound';
+  });
+  document.querySelector('#help-btn').addEventListener('click', () => {
+    ui.screen = 'title';
+    draw();
+  });
+  document.querySelector('#restart-btn').addEventListener('click', onStart);
+  document.querySelector('#keeper-portrait').innerHTML =
+    `<div style="width:88px;height:88px">${''}</div>`;
+  // Portrait is drawn by render's keeper art via the title panel; the bar
+  // uses a compact lighthouse mark instead.
+  document.querySelector('#keeper-portrait').innerHTML =
+    `<svg viewBox="0 0 96 96" class="portrait-svg" aria-hidden="true">
+       <polygon points="48,26 96,8 96,46" fill="#ffe9a8" opacity=".28"/>
+       <polygon points="48,26 0,8 0,46" fill="#ffe9a8" opacity=".18"/>
+       <path d="M38 96 L43 34 h10 L58 96 Z" fill="#e8e2d4"/>
+       <path d="M41.5 62 h13 l1.2 12 h-15.4 Z M43 40 h10 l.8 10 H42.2 Z" fill="#c94f42"/>
+       <rect x="40" y="24" width="16" height="12" rx="2" fill="#2b3448"/>
+       <circle cx="48" cy="30" r="4.6" fill="#ffd970"/>
+       <path d="M36 24 h24 l-4-8 H40 Z" fill="#2b3448"/>
+       <circle cx="48" cy="78" r="9" fill="#f2c49b"/>
+       <path d="M39 76 a9 9 0 0 1 18 0 l0-3 a9 7 0 0 0-18 0 Z" fill="#5b4632"/>
+       <circle cx="44.8" cy="78" r="1.3" fill="#26303f"/><circle cx="51.2" cy="78" r="1.3" fill="#26303f"/>
+       <path d="M45 83 q3 2 6 0" stroke="#8a5a3b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+     </svg>`;
+
+  addEventListener('keydown', (ev) => {
+    const key = ev.key.toLowerCase();
+    if (ui.screen === 'title' && (key === 'enter' || key === ' ')) { onStart(); return; }
+    if (key === 'm') { setMuted(!isMuted()); return; }
+    if (ui.screen !== 'table') return;
+    if (key === ' ' || key === 'enter') { ev.preventDefault(); endTurn(); return; }
+    const laneKeys = { q: 0, w: 1, e: 2 };
+    if (key in laneKeys) { onLane(laneKeys[key]); return; }
+    const idx = Number(key) - 1;
+    if (idx >= 0 && idx < state.player.hand.length) onCard(state.player.hand[idx].uid);
+  });
+}
+
+// Screenshot tableaux: deterministic, real renders.
+function applyShot() {
+  if (shot === 'table') {
+    shotTableau(state);
+    ui.screen = 'table';
+    ui.selectedUid = state.player.hand[2].uid; // an affordable card lifted, lanes lit
+  } else if (shot === 'title') {
+    shotTableau(state);
+    ui.screen = 'title';
+  } else if (shot === 'win' || shot === 'loss') {
+    shotTableau(state);
+    state.wins = shot === 'win' ? { player: 2, ai: 1 } : { player: 1, ai: 2 };
+    state.stats = { played: 23, combos: 5, damageDealt: 31, damageTaken: 24 };
+    state.player.life = shot === 'win' ? 9 : 0;
+    state.ai.life = shot === 'win' ? 0 : 7;
+    ui.screen = shot;
+  } else {
+    // A fresh match behind the title, so the table peeks around the panel.
+    startRound(state);
+    declareIntent(state);
+    ui.screen = 'title';
+  }
+}
+
+bindControls();
+fitStage();
+applyShot();
+draw();

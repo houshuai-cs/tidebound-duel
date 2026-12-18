@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidebound Duel — a three-lane card duel against the lighthouse keeper</title>
+<meta name="description" content="An original browser card game: play tide, storm and ember cards into three lanes, read the Keeper's telegraphed intent, and clash for her light.">
+<link rel="stylesheet" href="./css/table.css">
+</head>
+<body>
+<div id="stage-wrap">
+  <div id="stage" aria-label="Tidebound Duel game table">
+    <header id="keeper-bar">
+      <div id="keeper-portrait" aria-hidden="true"></div>
+      <div class="keeper-id">
+        <div class="keeper-name">Keeper Maren <span id="keeper-pips"></span></div>
+        <div class="keeper-sub">Lighthouse keeper · she shows her intent</div>
+        <div id="keeper-life"></div>
+      </div>
+      <div id="keeper-hand" aria-label="The Keeper's hand, face down"></div>
+      <div id="keeper-deck" class="deck-label">Deck 30</div>
+    </header>
+
+    <div id="intent" role="status"></div>
+    <main id="lanes" aria-label="Three lanes: Tide, Storm and Ember"></main>
+    <div id="banner" aria-live="polite"></div>
+    <div id="log" aria-hidden="true"></div>
+
+    <footer id="player-bar">
+      <div class="player-id">
+        <div class="player-name">You, the Challenger <span id="player-pips"></span></div>
+        <div id="player-life"></div>
+        <div id="player-energy"></div>
+        <div id="turn-label">Round 1 · Turn 1</div>
+        <div id="player-deck">Deck 30</div>
+      </div>
+      <div id="hand" aria-label="Your hand"></div>
+      <div class="player-actions">
+        <button id="end-turn" type="button">CLASH! ⚔</button>
+        <div class="mini-row">
+          <button id="mute-btn" class="mini-btn" type="button">🔊 Sound</button>
+          <button id="help-btn" class="mini-btn" type="button">? How to play</button>
+          <button id="restart-btn" class="mini-btn" type="button">↻ Restart</button>
+        </div>
+      </div>
+    </footer>
+
+    <div id="overlay"></div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></p>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
