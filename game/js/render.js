@@ -166,11 +166,24 @@ export function renderTable(state, ui) {
       <div class="lane-side player-cards"></div>`;
     const aiCards = lane.querySelector('.ai-cards');
     const playerCards = lane.querySelector('.player-cards');
+    // Cards forming a same-suit combo glow together, so the pair reads
+    // as one threat at thumbnail size.
+    const comboSuits = (side) => {
+      const counts = {};
+      for (const c of state.lanes[i][side]) counts[c.suit] = (counts[c.suit] || 0) + 1;
+      return new Set(Object.keys(counts).filter((suit) => counts[suit] >= 2));
+    };
+    const aiCombo = comboSuits('ai');
+    const playerCombo = comboSuits('player');
     for (const card of state.lanes[i].ai) {
-      aiCards.appendChild(cardEl(card, { inLane: true, homeBonus: card.suit === laneDef.suit, justPlayed: ui.justPlayedUid === card.uid }));
+      const el = cardEl(card, { inLane: true, homeBonus: card.suit === laneDef.suit, justPlayed: ui.justPlayedUid === card.uid });
+      if (aiCombo.has(card.suit)) el.classList.add('combo-glow');
+      aiCards.appendChild(el);
     }
     for (const card of state.lanes[i].player) {
-      playerCards.appendChild(cardEl(card, { inLane: true, homeBonus: card.suit === laneDef.suit, justPlayed: ui.justPlayedUid === card.uid }));
+      const el = cardEl(card, { inLane: true, homeBonus: card.suit === laneDef.suit, justPlayed: ui.justPlayedUid === card.uid });
+      if (playerCombo.has(card.suit)) el.classList.add('combo-glow');
+      playerCards.appendChild(el);
     }
     if (state.lanes[i].ai.length === 0) aiCards.innerHTML = '<div class="empty-slot">— open water —</div>';
     if (state.lanes[i].player.length === 0) playerCards.innerHTML = '<div class="empty-slot">— your move —</div>';
