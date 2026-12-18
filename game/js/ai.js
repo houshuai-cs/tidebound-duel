@@ -33,7 +33,9 @@ export function declareIntent(state) {
   const commit = affordable(state)
     .filter((c) => c.suit === best.suit)
     .reduce((sum, c) => sum + c.power, 0);
-  state.intent = { lane: best.lane, suit: best.suit, used: false, heavy: commit >= 5 };
+  // Lantern flaring: at half life her telegraphs turn HEAVY sooner.
+  const heavy = commit >= 5 || (state.ai.life <= 12 && commit >= 3);
+  state.intent = { lane: best.lane, suit: best.suit, used: false, heavy };
   return state.intent;
 }
 
@@ -81,7 +83,7 @@ function playValue(state, card, lane) {
 export function planTurn(state) {
   const sim = structuredClone({
     ai: state.ai, player: state.player, lanes: state.lanes,
-    intent: state.intent, turn: state.turn, log: [], stats: state.stats,
+    intent: state.intent, turn: state.turn, log: [], stats: state.stats, boons: state.boons,
   });
   sim.rng = state.rng;
   const plays = [];

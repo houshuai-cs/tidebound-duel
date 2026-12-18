@@ -3,8 +3,9 @@
 // The whole table is designed at 1280x720 and scaled to fit the window,
 // so the composition the screenshots show is the composition players get.
 
-import { LANES, SUITS } from './deck.js';
-import { RULES, lanePower } from './state.js';
+import { artDefs, cardArtSvg, rarityOf } from './art.js';
+import { LANES, SUITS, makeCard } from './deck.js';
+import { BOONS, RULES, hasBoon, lanePower } from './state.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -46,17 +47,22 @@ function keeperPortrait() {
 }
 
 function cardArt(card) {
-  // One bold procedural emblem per card family, suit-shaped.
-  const c = SUITS[card.suit].color;
-  const big = suitIcon(card.suit, 54);
-  const rays = card.kind === 'spell'
-    ? `<div class="art-rays" style="--suit:${c}"></div>` : '';
-  return `<div class="card-art">${rays}${big}</div>`;
+  // Each card paints its own silhouette scene (art.js).
+  return `<div class="card-art">${cardArtSvg(card)}</div>`;
+}
+
+export function boonChips(state, side) {
+  const owned = state.boons?.[side] || [];
+  if (!owned.length) return '';
+  return `<span class="boon-chips">${owned.map((id) => {
+    const b = BOONS.find((x) => x.id === id);
+    return `<span class="boon-chip" title="${b.name}: ${b.text}">${b.icon} ${b.name}</span>`;
+  }).join('')}</span>`;
 }
 
 export function cardEl(card, opts = {}) {
   const el = document.createElement('div');
-  el.className = `card suit-${card.suit} kind-${card.kind}`
+  el.className = `card suit-${card.suit} kind-${card.kind} rarity-${rarityOf(card)}`
     + (opts.selected ? ' selected' : '')
     + (opts.playable === false ? ' unplayable' : '')
     + (opts.justPlayed ? ' just-played' : '')
@@ -113,10 +119,10 @@ function tugCapsule(state, laneIndex) {
   const a = lanePower(state, laneIndex, 'ai');
   // One format on every lane: Keeper total, damage arrow, your total.
   // ▲ = damage headed up to the Keeper, ▼ = damage headed down to you.
-  let verdict = 'TIED · 0 DMG';
+  let verdict = 'TIED';
   let cls = 'even';
-  if (p.total > a.total) { verdict = `↑ HIT ${Math.min(RULES.damageCap, p.total - a.total)} DMG`; cls = 'ahead'; }
-  if (a.total > p.total) { verdict = `↓ TAKE ${Math.min(RULES.damageCap, a.total - p.total)} DMG`; cls = 'behind'; }
+  if (p.total > a.total) { verdict = `↑ HIT ${Math.min(RULES.damageCap + (hasBoon(state,'player','brand')?2:0), p.total - a.total)}`; cls = 'ahead'; }
+  if (a.total > p.total) { verdict = `↓ TAKE ${Math.min(RULES.damageCap + (hasBoon(state,'ai','brand')?2:0), a.total - p.total)}`; cls = 'behind'; }
   const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">COMBO +${side.combo}</span>` : '');
   return `<div class="tug ${cls}">
       <span class="tug-side ai-side"><small>FOE</small>${a.total}${comboMark(a)}</span>
@@ -126,10 +132,19 @@ function tugCapsule(state, laneIndex) {
 }
 
 export function renderTable(state, ui) {
+  if (!document.querySelector('#art-defs')) {
+    const holder = document.createElement('div');
+    holder.id = 'art-defs';
+    holder.innerHTML = artDefs();
+    document.body.appendChild(holder);
+  }
   // --- Keeper bar ---
   $('#keeper-life').innerHTML = lifeBar(state.ai.life);
   $('#keeper-pips').innerHTML = roundPips(state.wins, 'ai');
-  $('#keeper-deck').textContent = `Deck ${state.ai.deck.length}`;
+  $('#keeper-deck').innerHTML = `Deck ${state.ai.deck.length}` + boonChips(state, 'ai');
+  document.querySelector('.keeper-sub').innerHTML = state.ai.life <= 12
+    ? '<b class="enrage">⚠ LANTERN FLARING — she hits harder</b>'
+    : 'Lighthouse keeper · she shows her intent';
   const backs = $('#keeper-hand');
   backs.innerHTML = '';
   state.ai.hand.forEach(() => backs.appendChild(cardBackEl()));
@@ -244,7 +259,7 @@ export function renderTable(state, ui) {
   $('#player-pips').innerHTML = roundPips(state.wins, 'player');
   $('#player-energy').innerHTML = energyOrbs(state.player.energy, state.player.maxEnergy);
   $('#player-deck').textContent = `Deck ${state.player.deck.length} · Discard ${state.player.discard.length}`;
-  $('#turn-label').textContent = `Round ${state.round} · Turn ${state.turn}`;
+  $('#turn-label').innerHTML = `Round ${state.round} · Turn ${state.turn}` + boonChips(state, 'player');
 
   const hand = $('#hand');
   hand.innerHTML = '';
@@ -278,12 +293,17 @@ export function renderOverlay(state, ui) {
       <div class="panel title-panel">
         <div class="title-lighthouse">${keeperPortrait()}</div>
         <h1>TIDEBOUND<br>DUEL</h1>
+        <div class="title-fan">${['leviathan', 'phoenix', 'roc'].map((id) => {
+          const el = cardEl(makeCard(id), {});
+          return `<div class="fan-card">${el.outerHTML}</div>`;
+        }).join('')}</div>
         <p class="tagline">Out-play Keeper Maren across three lanes of tide, storm and ember.
         She shows her intent — answer it, or bleed.</p>
         <div class="how">
           <div>${suitIcon('tide', 20)}<span><b>Play cards</b> into lanes. Same-suit pairs combo +2 (+3 at home).</span></div>
           <div>${suitIcon('storm', 20)}<span><b>Read the intent</b> beam: she must open there — plan around it.</span></div>
           <div>${suitIcon('ember', 20)}<span><b>Clash:</b> each lane's excess power wounds the loser. Win 2 rounds.</span></div>
+          <div><span class="how-boon">✦</span><span><b>Draft a boon</b> after every round you win — build your edge.</span></div>
         </div>
         <button id="start-btn" class="big-btn">⚓ Start the Duel</button>
         <p class="keys">Mouse or keys: 1–7 select card · Q W E choose lane · Space clash · M mute</p>
@@ -308,6 +328,22 @@ export function renderOverlay(state, ui) {
         <button id="again-btn" class="big-btn">${won ? '⚓ Duel Again' : '↻ Challenge Again'}</button>
       </div>`;
     $('#again-btn').addEventListener('click', ui.onStart);
+  } else if (ui.screen === 'boon') {
+    overlay.innerHTML = `
+      <div class="panel boon-panel">
+        <div class="end-eyebrow">★ ROUND TO YOU ★</div>
+        <h1>DRAFT A BOON</h1>
+        <p class="tagline">The Keeper's light bends toward you. Choose one upgrade for the rest of the duel.</p>
+        <div class="boon-choices">${(ui.boonOffers || []).map((b, i) => `
+          <button class="boon-card" data-boon="${b.id}">
+            <span class="boon-icon">${b.icon}</span>
+            <b>${b.name}</b><span>${b.text}</span>
+            <small>press ${i + 1}</small>
+          </button>`).join('')}
+        </div>
+      </div>`;
+    overlay.querySelectorAll('.boon-card').forEach((btn) =>
+      btn.addEventListener('click', () => ui.onBoon(btn.dataset.boon)));
   } else if (ui.screen === 'round') {
     overlay.innerHTML = `
       <div class="panel round-panel">
@@ -317,6 +353,29 @@ export function renderOverlay(state, ui) {
       </div>`;
     $('#next-btn').addEventListener('click', ui.onNextRound);
   }
+}
+
+export function burst(laneIndex, suit, big = false) {
+  const lane = document.querySelector(`.lane[data-lane="${laneIndex}"]`);
+  if (!lane) return;
+  const colors = { tide: '#7fd8ff', storm: '#cdb1ff', ember: '#ffc38a' };
+  for (let i = 0; i < (big ? 26 : 14); i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const ang = (i / (big ? 26 : 14)) * Math.PI * 2;
+    const dist = 46 + (i % 5) * 16;
+    p.style.left = '50%'; p.style.top = '46%';
+    p.style.background = i % 3 ? colors[suit] : '#ffe9a8';
+    p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    p.style.setProperty('--dy', `${Math.sin(ang) * dist * 0.72}px`);
+    lane.appendChild(p);
+    setTimeout(() => p.remove(), 850);
+  }
+  const ring = document.createElement('div');
+  ring.className = 'burst-ring';
+  ring.style.borderColor = colors[suit];
+  lane.appendChild(ring);
+  setTimeout(() => ring.remove(), 700);
 }
 
 export function floatDamage(laneIndex, side, amount) {

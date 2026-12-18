@@ -22,6 +22,36 @@ export const RULES = {
   roundsToWin: 2,
 };
 
+// Round-win boons: win a round, draft 1 of 3 permanent upgrades.
+// They make round 2/3 play differently from round 1 — the Keeper
+// drafts too when she takes a round, so comebacks cut both ways.
+export const BOONS = [
+  { id: 'heart', icon: '♥', name: 'Brass Heart', text: 'Start each round with +4 life.' },
+  { id: 'oil', icon: '✦', name: 'Lantern Oil', text: '+1 energy every turn.' },
+  { id: 'charm', icon: '✧', name: 'Combo Charm', text: 'Your combos deal +1 more power.' },
+  { id: 'brand', icon: '◆', name: 'Ember Brand', text: 'Lane damage cap raised by 2.' },
+  { id: 'tide', icon: '●', name: 'Swift Tide', text: 'Draw +1 card each turn.' },
+  { id: 'anchor', icon: '⚓', name: 'Deep Anchor', text: 'Your Anchored crew survives every sweep.' },
+];
+
+export function hasBoon(state, side, id) {
+  return (state.boons?.[side] || []).includes(id);
+}
+
+export function offerBoons(state, side) {
+  const owned = new Set(state.boons[side]);
+  const pool = BOONS.filter((b) => !owned.has(b.id));
+  shuffle(pool, state.rng);
+  return pool.slice(0, 3);
+}
+
+export function grantBoon(state, side, id) {
+  if (!state.boons[side].includes(id)) state.boons[side].push(id);
+  const boon = BOONS.find((b) => b.id === id);
+  log(state, `${side === 'player' ? 'You draft' : 'Keeper drafts'} ${boon.name}.`);
+  return boon;
+}
+
 function duelist(rng) {
   return {
     life: RULES.life,
@@ -46,6 +76,7 @@ export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
     // lanes[i] = { player: [cards], ai: [cards], mod: {player: n, ai: n} }
     lanes: LANES.map(() => ({ player: [], ai: [], mod: { player: 0, ai: 0 }, spells: [] })),
     intent: null, // { lane, suit } telegraphed by the Keeper
+    boons: { player: [], ai: [] }, // drafted round-win upgrades
     log: [],
     lastClash: null,
     winner: null,
@@ -57,11 +88,11 @@ export function newMatch(seed = Math.floor(Math.random() * 1e9)) {
 export function startRound(state) {
   for (const side of ['player', 'ai']) {
     const d = state[side];
-    d.life = RULES.life;
+    d.life = RULES.life + (hasBoon(state, side, 'heart') ? 4 : 0);
     d.deck = buildDeck(state.rng);
     d.hand = [];
     d.discard = [];
-    d.maxEnergy = RULES.energyStart;
+    d.maxEnergy = RULES.energyStart + (hasBoon(state, side, 'oil') ? 1 : 0);
     d.energy = d.maxEnergy;
     drawCards(state, side, side === 'player' ? RULES.handStart : RULES.handStart - 1); // Keeper starts a card down: she moves second, with full information
   }
@@ -110,7 +141,7 @@ export function lanePower(state, laneIndex, side) {
   // Same-suit pair = combo +2; a pair in its home lane resonates for +3.
   let combo = 0;
   for (const [suit, n] of Object.entries(suitCounts)) {
-    if (n >= 2) combo = Math.max(combo, suit === LANES[laneIndex].suit ? 3 : RULES.comboBonus);
+    if (n >= 2) combo = Math.max(combo, (suit === LANES[laneIndex].suit ? 3 : RULES.comboBonus) + (hasBoon(state, side, 'charm') ? 1 : 0));
   }
   const mod = lane.mod[side];
   return { base, home, combo, mod, total: Math.max(0, base + home + combo + mod), suitCounts };
@@ -195,8 +226,8 @@ export function resolveClash(state) {
     const a = lanePower(state, i, 'ai');
     let damageTo = null;
     let damage = 0;
-    if (p.total > a.total) { damageTo = 'ai'; damage = Math.min(RULES.damageCap, p.total - a.total); }
-    if (a.total > p.total) { damageTo = 'player'; damage = Math.min(RULES.damageCap, a.total - p.total); }
+    if (p.total > a.total) { damageTo = 'ai'; damage = Math.min(RULES.damageCap + (hasBoon(state,'player','brand')?2:0), p.total - a.total); }
+    if (a.total > p.total) { damageTo = 'player'; damage = Math.min(RULES.damageCap + (hasBoon(state,'ai','brand')?2:0), a.total - p.total); }
     if (p.combo > 0) state.stats.combos++;
     if (damageTo) {
       state[damageTo].life -= damage;
@@ -218,7 +249,7 @@ export function sweepLanes(state) {
       const staying = [];
       for (const card of lane[side]) {
         // Anchor survives one sweep only; after that the tide takes it.
-        if (card.effect === 'anchor' && !card.anchorSpent) {
+        if (card.effect === 'anchor' && (!card.anchorSpent || hasBoon(state, side, 'anchor'))) {
           card.anchorSpent = true;
           staying.push(card);
         } else state[side].discard.push(card);
@@ -245,9 +276,9 @@ export function beginNextTurn(state) {
   state.turn++;
   for (const side of ['player', 'ai']) {
     const d = state[side];
-    d.maxEnergy = Math.min(RULES.energyMax, d.maxEnergy + 1);
+    d.maxEnergy = Math.min(RULES.energyMax + (hasBoon(state, side, 'oil') ? 1 : 0), d.maxEnergy + 1);
     d.energy = d.maxEnergy;
-    drawCards(state, side, RULES.drawPerTurn);
+    drawCards(state, side, RULES.drawPerTurn + (hasBoon(state, side, 'tide') ? 1 : 0));
   }
   state.phase = 'play';
   log(state, `Turn ${state.turn} — energy ${state.player.maxEnergy}.`);
@@ -282,6 +313,7 @@ export function shotTableau(state) {
 
   state.player.hand = ['hound', 'wave', 'imp', 'roc', 'current'].map(makeCard);
   state.ai.hand = ['gull', 'smith', 'thunder', 'kelp'].map(makeCard);
+  state.boons = { player: ['charm'], ai: ['heart'] };
   state.intent = { lane: 1, suit: 'storm', used: false, heavy: true };
   state.phase = 'play';
   log(state, 'Keeper intent: Storm lane, Storm suit, HEAVY — answer it or bleed.');

@@ -7,10 +7,10 @@
 import { declareIntent, planTurn } from './ai.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { LANES } from './deck.js';
-import { floatDamage, renderOverlay, renderTable, suitIcon } from './render.js';
+import { burst, floatDamage, renderOverlay, renderTable, suitIcon } from './render.js';
 import {
-  RULES, beginNextTurn, lanePower, newMatch, playCard, resolveClash,
-  roundWinner, shotTableau, startRound, sweepLanes,
+  RULES, beginNextTurn, grantBoon, lanePower, newMatch, offerBoons, playCard,
+  resolveClash, roundWinner, shotTableau, startRound, sweepLanes,
 } from './state.js';
 
 const params = new URLSearchParams(location.search);
@@ -25,7 +25,7 @@ const ui = {
   justPlayedUid: null,
   clashingLane: null,
   roundText: '',
-  onCard, onLane, onStart, onNextRound,
+  onCard, onLane, onStart, onNextRound, onBoon, boonOffers: [],
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,6 +66,12 @@ function onStart() {
   draw();
 }
 
+function onBoon(id) {
+  grantBoon(state, 'player', id);
+  sfx.combo();
+  onNextRound();
+}
+
 function onNextRound() {
   state.round++;
   ui.screen = 'table';
@@ -101,6 +107,7 @@ function onLane(laneIndex) {
   if (card.kind === 'spell') sfx.spell(card.suit); else sfx.play(card.suit);
   if (lanePower(state, laneIndex, 'player').combo > 0) {
     sfx.combo();
+    burst(laneIndex, card.suit, true);
     showBanner('COMBO!', 650);
   }
   draw();
@@ -138,7 +145,16 @@ async function endTurn() {
     draw();
     if (r.damageTo) {
       floatDamage(r.lane, r.damageTo, r.damage);
+      burst(r.lane, LANES[r.lane].suit, r.damage >= 4);
+      if (r.damage >= 4) {
+        const stage = document.querySelector('#stage');
+        stage.classList.remove('stage-shake');
+        void stage.offsetWidth;
+        stage.classList.add('stage-shake');
+      }
       if (r.damageTo === 'player') sfx.hurt();
+    } else if (r.player.combo > 0 || r.ai.combo > 0) {
+      burst(r.lane, LANES[r.lane].suit, false);
     }
     await wait(620);
   }
@@ -161,10 +177,26 @@ async function endTurn() {
       return;
     }
     state.phase = 'roundEnd';
-    ui.roundText = winner === 'draw'
-      ? 'BOTH LANTERNS GUTTER — ROUND DRAWN'
-      : winner === 'player' ? 'ROUND TO YOU ⚓' : 'ROUND TO THE KEEPER';
-    ui.screen = 'round';
+    if (winner === 'player') {
+      // Winner drafts by choice; the loser is dealt a boon too, so a
+      // round win never snowballs the match shut.
+      const aiOffers = offerBoons(state, 'ai');
+      if (aiOffers.length) grantBoon(state, 'ai', aiOffers[0].id);
+      ui.boonOffers = offerBoons(state, 'player');
+      ui.screen = 'boon';
+      sfx.combo();
+    } else {
+      if (winner === 'ai') {
+        const offers = offerBoons(state, 'ai');
+        if (offers.length) grantBoon(state, 'ai', offers[0].id);
+        const mine = offerBoons(state, 'player');
+        if (mine.length) grantBoon(state, 'player', mine[0].id);
+      }
+      ui.roundText = winner === 'draw'
+        ? 'BOTH LANTERNS GUTTER — ROUND DRAWN'
+        : 'ROUND TO THE KEEPER';
+      ui.screen = 'round';
+    }
     draw();
     return;
   }
@@ -209,6 +241,11 @@ function bindControls() {
     const key = ev.key.toLowerCase();
     if (ui.screen === 'title' && (key === 'enter' || key === ' ')) { onStart(); return; }
     if (key === 'm') { setMuted(!isMuted()); return; }
+    if (ui.screen === 'boon') {
+      const pick = ui.boonOffers[Number(key) - 1];
+      if (pick) onBoon(pick.id);
+      return;
+    }
     if (ui.screen !== 'table') return;
     if (key === ' ' || key === 'enter') { ev.preventDefault(); endTurn(); return; }
     const laneKeys = { q: 0, w: 1, e: 2 };

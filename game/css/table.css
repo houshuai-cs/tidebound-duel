@@ -367,3 +367,137 @@ body {
 #hand .card-art { height: 42px; }
 #hand .card-art svg { width: 40px; height: 40px; }
 #hand .card-name { min-height: 30px; font-size: 15px; }
+
+/* ===== major polish: painted scene, character art, boons, juice ===== */
+/* starfield + moon + sea horizon painted into the stage */
+#stage {
+  background:
+    radial-gradient(circle at 94% 6%, #ffe9a8 0 15px, rgba(255,233,168,.28) 16px 28px, transparent 42px),
+    radial-gradient(2px 2px at 12% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 28% 5%, #cfe8ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 44% 10%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 61% 6%, #cfe8ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 74% 13%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 36% 15%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 55% 17%, #ffe9a8 50%, transparent 51%),
+    radial-gradient(900px 420px at 50% -8%, rgba(255,217,112,.16), transparent 60%),
+    radial-gradient(700px 500px at 12% 110%, rgba(47,183,232,.16), transparent 60%),
+    radial-gradient(700px 500px at 88% 110%, rgba(255,154,61,.13), transparent 60%),
+    linear-gradient(180deg, #0a1c38 0%, #0d2a52 34%, #0a2e4a 62%, #06263e 100%);
+}
+#stage::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
+  background:
+    radial-gradient(circle at 30px -8px, transparent 16px, rgba(47,183,232,.20) 17px),
+    linear-gradient(180deg, transparent, rgba(6,40,66,.55));
+  background-size: 56px 34px, 100% 100%; pointer-events: none;
+}
+.stage-shake { animation: stageShake .5s ease; }
+@keyframes stageShake {
+  0%,100% { margin-left: 0; } 20% { margin-left: -9px; } 45% { margin-left: 8px; }
+  70% { margin-left: -5px; } 88% { margin-left: 3px; }
+}
+
+/* painted card-art window + rarity frames */
+.card-art {
+  height: 74px; border-radius: 9px; overflow: hidden; display: block;
+  border: 2px solid rgba(18,40,63,.55); box-shadow: inset 0 0 18px rgba(0,0,0,.35);
+}
+.art-svg { width: 100%; height: 100%; display: block; }
+.card.in-lane .card-art { height: 52px; }
+.card.in-lane .card-art svg { width: 100%; height: 100%; }
+#hand .card-art { height: 58px; }
+#hand .card-art svg { width: 100%; height: 100%; }
+.card.rarity-rare { box-shadow: 0 0 0 2px rgba(127,216,255,.8), 0 10px 22px rgba(0,0,0,.55); }
+.card.rarity-epic { border-color: #a678ff;
+  box-shadow: 0 0 0 2px rgba(166,120,255,.9), 0 0 22px rgba(166,120,255,.55), 0 10px 22px rgba(0,0,0,.55); }
+.card.rarity-legendary { border-color: #d4af37;
+  background: linear-gradient(165deg, #fff8dd, #f7e3a1 55%, #e8c96a);
+  box-shadow: 0 0 0 2.5px #ffe9a8, 0 0 30px rgba(255,201,77,.8), 0 12px 26px rgba(0,0,0,.6); }
+.card.rarity-legendary .card-name { color: #6b4a00; }
+
+/* declutter: quieter lane heads, less hand overlap, calmer previews */
+.lane-motto { display: none; }
+.lane-head { height: 32px; }
+#hand .card { margin-left: -13px; width: 128px; }
+.preview-tag { font-size: 12px; padding: 2px 10px; opacity: .94; }
+.tug-verdict { min-width: 76px; }
+.keeper-sub .enrage { color: #ffb84d; letter-spacing: .04em; }
+
+/* boon chips + draft */
+.boon-chips { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
+.boon-chip {
+  font-size: 11.5px; font-weight: 900; color: #3a2403; white-space: nowrap;
+  background: linear-gradient(90deg, #ffe9a8, #ffb84d); border-radius: 999px;
+  padding: 2px 9px; border: 1.5px solid #fff3c4; box-shadow: 0 3px 10px rgba(0,0,0,.45);
+}
+#keeper-deck .boon-chips { display: flex; margin: 4px 0 0; justify-content: flex-end; }
+.boon-panel { width: 760px; }
+.boon-panel h1 { font-size: 46px; }
+.boon-choices { display: flex; gap: 16px; justify-content: center; }
+.boon-card {
+  flex: 1; max-width: 216px; padding: 20px 16px 14px; border-radius: 16px; cursor: pointer;
+  font-family: inherit; color: #10233d; display: grid; gap: 7px; justify-items: center;
+  background: linear-gradient(165deg, #fdf6e3, #f3e5c3 70%, #e9d5a8);
+  border: 3px solid #d4af37; box-shadow: 0 14px 30px rgba(0,0,0,.55);
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+.boon-card:hover { transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 0 0 3px #ffe9a8, 0 24px 40px rgba(0,0,0,.65); }
+.boon-icon { font-size: 42px; color: #c9962e; text-shadow: 0 3px 0 #7a4d00; }
+.boon-card b { font-size: 20px; }
+.boon-card span { font-size: 14.5px; line-height: 1.35; color: #3c4c63; }
+.boon-card small { font-size: 12px; color: #8a6d2f; font-weight: 800; }
+.how-boon { font-size: 20px; color: #ffb84d; width: 20px; text-align: center; }
+
+/* title hero fan */
+.title-panel { width: 700px; padding-top: 20px; }
+.title-lighthouse { width: 92px; height: 92px; }
+.title-fan { display: flex; justify-content: center; margin: 10px 0 2px; height: 132px; }
+.fan-card { width: 104px; margin: 0 -14px; }
+.fan-card .card { width: 104px; height: 132px; padding: 18px 7px 6px; cursor: default; }
+.fan-card:nth-child(1) .card { transform: rotate(-9deg) translateY(8px); }
+.fan-card:nth-child(2) .card { transform: translateY(-4px) scale(1.05); z-index: 2; position: relative; }
+.fan-card:nth-child(3) .card { transform: rotate(9deg) translateY(8px); }
+.fan-card .card-art { height: 46px; }
+.fan-card .card-name { font-size: 12px; min-height: 24px; }
+.fan-card .card-suit, .fan-card .card-text { display: none; }
+.fan-card .card-cost { width: 30px; height: 30px; font-size: 17px; }
+.fan-card .card-power { min-width: 32px; height: 32px; font-size: 19px; }
+.how { gap: 8px; margin-bottom: 16px; }
+.how > div { padding: 7px 14px; }
+
+/* clash particles */
+.particle {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%; z-index: 7;
+  pointer-events: none; box-shadow: 0 0 10px currentColor;
+  animation: particleFly .8s ease-out forwards;
+}
+@keyframes particleFly {
+  0% { transform: translate(-50%,-50%) scale(1.2); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0; }
+}
+.burst-ring {
+  position: absolute; left: 50%; top: 46%; width: 30px; height: 30px; z-index: 6;
+  border: 4px solid #ffe9a8; border-radius: 50%; pointer-events: none;
+  transform: translate(-50%,-50%); animation: ringGrow .65s ease-out forwards;
+}
+@keyframes ringGrow {
+  0% { width: 30px; height: 30px; opacity: .95; }
+  100% { width: 230px; height: 230px; opacity: 0; }
+}
+.float-dmg { font-size: 42px; }
+
+/* fit fixes after first render */
+#stage { background-position: 0 0; }
+.title-panel { padding: 14px 40px 20px; }
+.title-panel h1 { font-size: 46px; }
+.title-lighthouse { width: 74px; height: 74px; }
+.title-fan { height: 112px; margin: 6px 0 0; }
+.fan-card .card { height: 112px; }
+.fan-card .card-art { height: 38px; }
+.title-panel .tagline { margin: 8px 0 12px; font-size: 16px; }
+.title-panel .how { margin-bottom: 14px; font-size: 14.5px; }
+.title-panel .keys { margin-top: 10px; }
+#hand .card-art { height: 50px; }
+#hand .card-name { min-height: 26px; }
