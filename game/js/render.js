@@ -85,7 +85,7 @@ function lifeBar(life) {
   const pct = Math.max(0, Math.min(100, (life / RULES.life) * 100));
   const danger = life <= 6 ? ' danger' : '';
   return `<div class="life-bar${danger}"><div class="life-fill" style="width:${pct}%"></div>
-    <span class="life-num">♥ ${life}</span></div>`;
+    <span class="life-num">♥ ${life} / ${RULES.life}</span></div>`;
 }
 
 function roundPips(wins, side) {
@@ -102,7 +102,7 @@ function energyOrbs(energy, maxEnergy) {
     const cls = i < energy ? 'full' : (i < maxEnergy ? 'spent' : 'locked');
     out += `<span class="orb ${cls}"></span>`;
   }
-  return `<span class="orbs" title="Energy ${energy}/${maxEnergy}">${out}</span>
+  return `<span class="energy-label">ENERGY</span><span class="orbs" title="Energy ${energy}/${maxEnergy}">${out}</span>
     <span class="energy-num">${energy}/${maxEnergy}</span>`;
 }
 
@@ -113,15 +113,15 @@ function tugCapsule(state, laneIndex) {
   const a = lanePower(state, laneIndex, 'ai');
   // One format on every lane: Keeper total, damage arrow, your total.
   // ▲ = damage headed up to the Keeper, ▼ = damage headed down to you.
-  let verdict = 'HELD';
+  let verdict = 'TIED · 0 DMG';
   let cls = 'even';
-  if (p.total > a.total) { verdict = `▲ ${Math.min(RULES.damageCap, p.total - a.total)} DMG${p.total - a.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'ahead'; }
-  if (a.total > p.total) { verdict = `▼ ${Math.min(RULES.damageCap, a.total - p.total)} DMG${a.total - p.total > RULES.damageCap ? ' MAX' : ''}`; cls = 'behind'; }
+  if (p.total > a.total) { verdict = `↑ HIT ${Math.min(RULES.damageCap, p.total - a.total)} DMG`; cls = 'ahead'; }
+  if (a.total > p.total) { verdict = `↓ TAKE ${Math.min(RULES.damageCap, a.total - p.total)} DMG`; cls = 'behind'; }
   const comboMark = (side) => (side.combo > 0 ? `<span class="combo-mark">COMBO +${side.combo}</span>` : '');
   return `<div class="tug ${cls}">
-      <span class="tug-side ai-side">${a.total}${comboMark(a)}</span>
+      <span class="tug-side ai-side"><small>FOE</small>${a.total}${comboMark(a)}</span>
       <span class="tug-verdict">${verdict}</span>
-      <span class="tug-side player-side">${p.total}${comboMark(p)}</span>
+      <span class="tug-side player-side"><small>YOU</small>${p.total}${comboMark(p)}</span>
     </div>`;
 }
 
@@ -139,8 +139,8 @@ export function renderTable(state, ui) {
   if (intent && state.phase === 'play') {
     intentEl.className = `intent show suit-${intent.suit}${intent.heavy ? ' heavy' : ''}`;
     intentEl.innerHTML = `${suitIcon(intent.suit, 26)}
-      <span>Keeper intent: <b>${LANES[intent.lane].name.toUpperCase()}</b>
-      ${intent.heavy ? '· <b>HEAVY</b>' : '· light'}</span>`;
+      <span>Keeper intent: <b>${intent.heavy ? 'HEAVY strike' : 'light play'} → ${LANES[intent.lane].name.toUpperCase()}</b>
+     </span>`;
   } else {
     intentEl.className = 'intent';
     intentEl.innerHTML = '';
@@ -210,8 +210,31 @@ export function renderTable(state, ui) {
       if (playerCombo.has(card.suit)) el.classList.add('combo-glow');
       playerCards.appendChild(el);
     }
-    if (state.lanes[i].ai.length === 0) aiCards.innerHTML = '<div class="empty-slot">— open water —</div>';
+    if (state.lanes[i].ai.length === 0) {
+      // The intent lane shows a ghost of the promised play, so the threat
+      // (and the counter-play it invites) reads in a still frame.
+      aiCards.innerHTML = (intent && intent.lane === i && state.phase === 'play')
+        ? `<div class="ghost-card suit-${intent.suit}">${suitIcon(intent.suit, 40)}
+             <b>INCOMING</b><span>${intent.heavy ? 'HEAVY · est. 6–8 PWR' : 'light · est. 2–4 PWR'}</span></div>`
+        : '<div class="empty-slot">— open water —</div>';
+    }
     if (state.lanes[i].player.length === 0) playerCards.innerHTML = '<div class="empty-slot">— your move —</div>';
+    // Decision preview: with a card selected, each lane states the clash
+    // outcome that play would produce right now (real lanePower maths).
+    const sel = state.player.hand.find((c) => c.uid === ui.selectedUid);
+    if (sel && state.phase === 'play' && sel.kind === 'crew') {
+      state.lanes[i].player.push(sel);
+      const np = lanePower(state, i, 'player').total;
+      const na = lanePower(state, i, 'ai').total;
+      state.lanes[i].player.pop();
+      const combo = state.lanes[i].player.some((c) => c.suit === sel.suit);
+      const outcome = np > na ? `↑ HIT ${Math.min(RULES.damageCap, np - na)}`
+        : na > np ? `↓ TAKE ${Math.min(RULES.damageCap, na - np)}` : 'TIED';
+      const tag = document.createElement('div');
+      tag.className = 'preview-tag' + (combo ? ' combo' : '') + (intent && intent.lane === i ? ' counter' : '');
+      tag.textContent = `${intent && intent.lane === i ? '🛡 COUNTER' : combo ? '✨ COMBO' : 'play here'} → ${outcome} DMG`;
+      lane.appendChild(tag);
+    }
     lane.addEventListener('click', () => ui.onLane(i));
     lanesEl.appendChild(lane);
   });
@@ -271,6 +294,7 @@ export function renderOverlay(state, ui) {
     overlay.innerHTML = `
       <div class="panel end-panel ${won ? 'win' : 'loss'}">
         <div class="end-emblem">${suitIcon(won ? 'ember' : 'tide', 84)}</div>
+        <div class="end-eyebrow">${won ? '★ VICTORY ★' : 'DEFEAT'}</div>
         <h1>${won ? 'THE LIGHT IS YOURS' : 'THE TIDE TAKES YOU'}</h1>
         <p class="tagline">${won
           ? 'Keeper Maren lowers her lantern. “Again tomorrow, challenger.”'
